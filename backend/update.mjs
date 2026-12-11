@@ -115,18 +115,28 @@ const isRange = e => !!e.timeout || e.status === 413 || (/range|too (large|wide|
 
 async function probe() {
   await Promise.all(EPS.map(async ep => {
-    for (let a = 0; a < 2; a++) {
+    const wait = [800, 1500, 3000, 5000];
+    for (let a = 0; ; a++) {
       const t0 = performance.now();
       try {
         const [id, bn] = await Promise.all([call(ep, 'eth_chainId', [], 12000), call(ep, 'eth_blockNumber', [], 12000)]);
-        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true;
+        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true; ep.err = null;
         if (parseInt(id, 16) !== 56) { ep.ok = false; log(`${host(ep.url)}：chainId ${parseInt(id, 16)} 不是 BSC 主网，忽略`); }
         return;
-      } catch (e) { ep.ok = false; if (a || e.net) { log(`${host(ep.url)}：${e.message}`); return; } await sleep(800); }
+      } catch (e) {
+        // 限流（429）、5xx 这类临时错误多试几次；连不上、超时就不再等
+        ep.ok = false; ep.err = e;
+        if (e.net || a >= wait.length) { log(`${host(ep.url)}：${e.message}`); return; }
+        await sleep(wait[a]);
+      }
     }
   }));
   const ok = EPS.filter(e => e.ok);
-  if (!ok.length) throw new Error('所有 RPC 节点都连不上');
+  if (!ok.length) {
+    const errs = EPS.map(e => e.err).filter(Boolean);
+    throw new Error(!errs.length ? 'RPC 节点都不是 BSC 主网（chainId 56）'
+      : errs.every(e => e.net) ? '所有 RPC 节点都连不上' : '没有能用的 RPC 节点：节点限流或返回出错');
+  }
   const top = Math.max(...ok.map(e => e.head));
   for (const e of ok) if (top - e.head > 60) { e.logs = false; log(`${host(e.url)}：落后最新区块 ${top - e.head} 块，不用于扫描`); }
   ok.sort((a, b) => a.lat - b.lat);

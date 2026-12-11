@@ -96,6 +96,15 @@ tr.det td{background:var(--soft);padding:10px 14px}
 .det-in{display:grid;gap:4px;font-size:14px}
 .det-in div{display:flex;flex-wrap:wrap;gap:2px 14px}
 .det-in b{font-variant-numeric:tabular-nums}
+.det-in .mt{color:var(--muted)}
+.mk{display:inline-block;font-size:12px;line-height:1.45;padding:0 6px;border:1px solid currentColor;border-radius:6px;white-space:nowrap}
+.mk.q{color:var(--warn)}.mk.no{color:var(--muted)}
+.via{display:block;font-size:12px;color:var(--muted)}
+#top10{margin:4px 0 8px}
+.t10{margin:10px 0 0;padding-left:1.7em;display:grid;gap:10px;font-size:14px}
+.t10 ul{margin:3px 0 0;padding-left:1.1em;color:var(--muted);display:grid;gap:2px}
+.t10 b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.card.wide{grid-column:1/-1}
 .empty{text-align:center;color:var(--muted);padding:28px}
 .pager{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px;color:var(--muted)}
 .alt{background:var(--soft)}
@@ -178,7 +187,11 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 <section class="band" id="list" style="padding-top:8px">
   <div class="wrap">
     <h2>领取地址</h2>
-    <p class="muted" id="cover">尚未载入 S1 积分名单，用户名和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。</p>
+    <p class="muted" id="cover">尚未载入 S1 积分名单，账号和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。</p>
+    <details id="top10" open hidden>
+      <summary>收款最多的 10 个地址：逐笔到账明细</summary>
+      <ol class="t10" id="t10"></ol>
+    </details>
     <div class="toolbar">
       <input id="q" type="search" placeholder="搜索地址或用户名，可一次粘贴多个地址" autocomplete="off" aria-label="搜索地址或用户名，可一次粘贴多个地址">
       <div class="seg"><button id="vGot" class="on">已领取</button><button id="vMiss">名单中未领取</button></div>
@@ -192,11 +205,12 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
       </select>
       <button id="dir" aria-label="切换升降序">↓ 降序</button>
       <button id="csv">导出 CSV</button>
+      <button id="csv2" title="每一笔到账一行：收款地址、单笔到账、推算积分、对上的账号">导出逐笔 CSV</button>
     </div>
     <p class="qinfo" id="qinfo" hidden></p>
     <div class="scroll">
       <table class="stack">
-        <thead><tr><th class="num">#</th><th>领取地址</th><th>用户名</th><th class="num" data-k="pts"><button class="sk">S1 积分</button></th><th class="num" data-k="rank"><button class="sk">排名</button></th><th class="num" data-k="amt"><button class="sk">已领取</button></th><th class="num" data-k="n"><button class="sk">次数</button></th><th data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
+        <thead><tr><th class="num">#</th><th>领取地址</th><th>账号</th><th class="num" data-k="pts"><button class="sk">S1 积分</button></th><th class="num" data-k="rank"><button class="sk">排名</button></th><th class="num" data-k="amt"><button class="sk">已领取</button></th><th class="num" data-k="n"><button class="sk">次数</button></th><th data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
         <tbody id="tb"></tbody>
       </table>
     </div>
@@ -207,7 +221,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 <section class="band alt" id="pts">
   <div class="wrap">
     <h2>S1 积分与用户名</h2>
-    <p class="muted">链上只有地址。积分和用户名要从 Predict 官方 API 拉取（需要你自己的 API Key），或导入你手上的 S1 名单文件，然后按地址精确匹配。网站配置了后台名单时会自动载入。数据只保存在本机浏览器。</p>
+    <p class="muted">链上只有地址。积分和用户名要从 Predict 官方 API 拉取（需要你自己的 API Key），或导入你手上的 S1 名单文件；网站配置了后台名单时会自动载入。载入后按每一笔到账金额反查账号（见下方「按单笔到账反查账号」）。数据只保存在本机浏览器。</p>
     <p id="ptsSum"></p>
     <div class="cards">
       <div class="card">
@@ -228,6 +242,17 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
         <label>或直接粘贴<textarea id="paste" rows="5" placeholder="address,username,points&#10;0x1234…,alice,12345"></textarea></label>
         <div class="actions"><button id="btnPaste">导入粘贴内容</button><button id="btnClearPts">清空积分数据</button></div>
         <p class="status" id="ptsStatus"></p>
+      </div>
+      <div class="card wide">
+        <h3>按单笔到账反查账号</h3>
+        <p class="muted">收款地址可以和 Predict 账号地址不同，一个收款地址也可能收到好几个账号的空投，所以不先按地址加总，而是逐笔算：单笔到账 ÷ 系数 ≈ 这个账号的 S1 积分，再到积分名单里找积分最接近的账号。只有一个候选算对上；有多个候选、或同一个账号对上了好几笔，标「待确认」；找不到标「未匹配」。收款地址可以自己设置，所以结果只说明这笔金额和哪个账号吻合。</p>
+        <div class="grid2">
+          <label>系数：35% 即时领取时，每 1 PP 到账多少 PREDICT（留空则按地址精确匹配；不要用锁仓全额的 0.14980748）<input id="f_ppRate" inputmode="decimal" autocomplete="off"></label>
+          <label>容差（PP，留空按样本自动校准）<input id="f_ppTol" inputmode="decimal" autocomplete="off" placeholder="自动"></label>
+          <label>Predict 主页链接格式（可选，{address} 换成账号地址，{name} 换成用户名）<input id="f_profileUrl" autocomplete="off" placeholder="https://…/{address}"></label>
+        </div>
+        <p class="muted" id="mInfo"></p>
+        <div class="actions"><button id="btnUseK" hidden>改用样本系数</button></div>
       </div>
     </div>
   </div>
@@ -260,7 +285,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 
 <footer class="band foot">
   <div class="wrap">
-    <p>数据来源：进度和领取地址来自 BSC 链上代币合约的 Transfer 事件（从发放地址转出即计为发放），余额用 balanceOf 读取，并用「转入 − 转出 = 余额」对账。S1 积分和用户名来自你提供的 Predict API Key 或名单文件，按地址精确匹配；领取地址与 Predict 账户地址不同时匹配不到。</p>
+    <p>数据来源：进度和领取地址来自 BSC 链上代币合约的 Transfer 事件（从发放地址转出即计为发放），余额用 balanceOf 读取，并用「转入 − 转出 = 余额」对账。S1 积分和用户名来自你提供的 Predict API Key 或名单文件；默认按每一笔到账金额反推积分来匹配账号（单笔到账 ÷ 系数 ≈ S1 积分），结果只说明金额和哪个账号吻合，不代表地址归属。</p>
     <p>网站配置了后台定时更新时，打开页面会先读取同一网站上的 data.json 和 points.json，再由浏览器补查最新区块。所有数据只缓存在本机浏览器（IndexedDB 和 localStorage），不会上传。非官方工具，数字仅供参考，以链上数据和 predict.fun 官方为准。</p>
   </div>
 </footer>
@@ -287,6 +312,9 @@ const DEF = {
   apiKey: '',
   apiProxy: '',
   snapUrl: 'data.json',
+  ppRate: '0.05243261882452425',
+  ppTol: '',
+  profileUrl: '',
   rememberKey: false,
   autoRefresh: false
 };
@@ -413,18 +441,29 @@ const isRange = e => !!e.timeout || e.status === 413 || (/range|too (large|wide|
 async function probe() {
   status('检测 RPC 节点…');
   await Promise.all(EPS.map(async ep => {
-    for (let a = 0; a < 2; a++) {
+    const wait = [500, 1000, 2000, 3000];
+    for (let a = 0; ; a++) {
       const t0 = performance.now();
       try {
         const [id, bn] = await Promise.all([call(ep, 'eth_chainId', [], 9000), call(ep, 'eth_blockNumber', [], 9000)]);
-        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true;
+        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true; ep.err = null;
         if (parseInt(id, 16) !== 56) { ep.ok = false; log(`${host(ep.url)}：chainId ${parseInt(id, 16)} 不是 BSC 主网，忽略`); }
         return;
-      } catch (e) { ep.ok = false; if (a || e.net) { log(`${host(ep.url)}：${e.message}`); return; } await sleep(600); }
+      } catch (e) {
+        // 限流（429）、5xx 这类临时错误多试几次；连不上、超时就不再等
+        ep.ok = false; ep.err = e;
+        if (e.net || a >= wait.length) { log(`${host(ep.url)}：${e.message}`); return; }
+        await sleep(wait[a]);
+      }
     }
   }));
   const ok = EPS.filter(e => e.ok);
-  if (!ok.length) throw new Error('所有 RPC 节点都连不上（网络不通或被浏览器跨域拦截）。请在「设置」里换一个支持跨域的 BSC RPC 节点。');
+  if (!ok.length) {
+    const errs = EPS.map(e => e.err).filter(Boolean);
+    throw new Error(!errs.length ? '设置里的 RPC 节点都不是 BSC 主网（chainId 56），请在「设置」里换成 BSC 主网节点。'
+      : errs.every(e => e.net) ? '所有 RPC 节点都连不上（网络不通或被浏览器跨域拦截）。请在「设置」里换一个支持跨域的 BSC RPC 节点。'
+      : '没有能用的 RPC 节点：节点限流或返回出错（详见同步日志）。请过几分钟再同步，或在「设置」里换一个 BSC RPC 节点。');
+  }
   const top = Math.max(...ok.map(e => e.head));
   for (const e of ok) if (top - e.head > 60) { e.logs = false; log(`${host(e.url)}：落后最新区块 ${top - e.head} 块，不用于扫描`); }
   ok.sort((a, b) => a.lat - b.lat);
@@ -758,6 +797,130 @@ function compute() {
   // 只给扫描范围完整覆盖的时间窗算近期动态
   const t0 = st.start != null ? tsOf(st.start) : now;
   SUM = {dist, exo, outAll, n, txs: txs.size, tin, bal, funded: bal != null ? outAll + bal : null, last: st.out.length ? st.out[st.out.length - 1] : null, now, W: now ? W.filter(w => now - t0 >= w.s) : [], hrs};
+  matchAll();
+}
+
+/* ---------- 逐笔反查：单笔到账 ÷ 系数 ≈ S1 积分，再到名单里找积分最接近的账号 ---------- */
+// 一个收款地址可能收到好几个账号的空投：先按地址加总再反查，会把几个号当成一个号，所以逐笔匹配
+let PTSV = 0, PIX = null, PIXV = -1, MM = null;
+const tkey = t => t[1] + ':' + t[2];
+const tokAmt = (v, dec) => dec > 6 ? Number(v / 10n ** BigInt(dec - 6)) / 1e6 : Number(v) / 10 ** dec;
+const lowerBound = (v, x) => { let lo = 0, hi = v.length; while (lo < hi) { const m = (lo + hi) >> 1; if (v[m] < x) lo = m + 1; else hi = m; } return lo; };
+const quant = (arr, f) => { if (!arr.length) return null; const s = Float64Array.from(arr).sort(); return s[Math.min(s.length - 1, Math.round(f * (s.length - 1)))]; };
+const fmtTol = t => t == null ? '—' : t >= 1 ? nf2.format(t) : String(+t.toPrecision(2));
+function ptsIndex() {
+  if (PIXV !== PTSV) {
+    const a = [...PTS.values()].filter(p => p.points > 0).sort((x, y) => x.points - y.points);
+    PIX = {a, v: Float64Array.from(a, p => p.points)}; PIXV = PTSV;
+  }
+  return PIX;
+}
+function matchAll() {
+  MM = null;
+  const c = cfg(), k = num(c.ppRate);
+  if (!(k > 0) || !st || !st.meta || !PTS.size) return;
+  const ix = ptsIndex();
+  if (!ix.a.length) return;
+  const dec = st.meta.decimals, ex = excluded();
+  // 校准样本：收款地址只收到一笔、这个地址本身就在名单里，而且金额和它的积分对得上（相差 0.5% 以内）
+  // 不管系数对不对，也记下这些地址「到账 ÷ 积分」的比值：多数对不上时，它们的中位数多半就是该用的系数
+  const ks = [], errs = [], all = [];
+  for (const r of AGG.values()) {
+    if (r.n !== 1) continue;
+    const p = PTS.get(r.addr);
+    if (!p || !(p.points > 0)) continue;
+    const a = tokAmt(r.total, dec);
+    all.push(a / p.points);
+    if (Math.abs(a / p.points / k - 1) > 0.005) continue;
+    ks.push(a / p.points); errs.push(Math.abs(a / k - p.points));
+  }
+  const tolSet = num(c.ppTol), e95 = quant(errs, 0.95);
+  const tol = tolSet > 0 ? tolSet : errs.length >= 10 ? Math.min(20, Math.max(0.02, 2 * e95)) : 0.5;
+  const T = new Map(), A = new Map();
+  for (const t of st.out) {
+    if (ex.has(t[3])) continue;
+    const est = tokAmt(big(t[4]), dec) / k, cands = [];
+    for (let i = lowerBound(ix.v, est - tol); i < ix.v.length && ix.v[i] <= est + tol; i++) cands.push(ix.a[i]);
+    let s = 'none', acct = null;
+    if (cands.length === 1) { s = 'ok'; acct = cands[0]; }
+    else if (cands.length > 1) {
+      // 候选里正好有一个账号的地址就是收款地址时，算它
+      const own = cands.filter(p => p.addr === t[3]);
+      if (own.length === 1) { s = 'ok'; acct = own[0]; }
+      else { s = 'multi'; cands.sort((x, y) => Math.abs(x.points - est) - Math.abs(y.points - est)); }
+    }
+    T.set(tkey(t), {est, s, acct, cands: s === 'multi' ? cands.slice(0, 4) : null, nc: cands.length});
+    if (acct) { let l = A.get(acct.addr); if (!l) A.set(acct.addr, l = []); l.push(t); }
+  }
+  // 一个账号只领一次即时空投：同一个账号对上了好几笔，这几笔都改成待确认
+  const maybe = new Set();
+  for (const [a, l] of A) if (l.length > 1) { for (const t of l) T.get(tkey(t)).s = 'dup'; A.delete(a); maybe.add(a); }
+  for (const m of T.values()) if (m.s === 'multi') for (const p of m.cands) maybe.add(p.addr);
+  // 按收款地址汇总：对上的账号、待确认和未匹配的笔数
+  const R = new Map();
+  let ok = 0, q = 0, none = 0;
+  for (const t of st.out) {
+    const m = T.get(tkey(t));
+    if (!m) continue;
+    let r = R.get(t[3]);
+    if (!r) R.set(t[3], r = {accts: [], maybe: [], ok: 0, q: 0, none: 0, pts: 0, rank: Infinity});
+    if (m.s === 'ok') { ok++; r.ok++; r.accts.push(m.acct); r.pts += m.acct.points; if (m.acct.rank != null && m.acct.rank < r.rank) r.rank = m.acct.rank; }
+    else if (m.s === 'none') { none++; r.none++; }
+    else { q++; r.q++; r.maybe.push(...(m.s === 'dup' ? [m.acct] : m.cands)); }
+  }
+  for (const r of R.values()) r.accts.sort((x, y) => y.points - x.points);
+  let ptsAll = 0, ptsGot = 0;
+  for (const p of PTS.values()) { const v = p.points > 0 ? p.points : 0; ptsAll += v; if (A.has(p.addr)) ptsGot += v; }
+  MM = {k, tol, auto: !(tolSet > 0), n: errs.length, kMed: quant(ks, 0.5), e95, nAll: all.length, kAll: quant(all, 0.5), T, R, A, maybe, ok, q, none, ptsAll, ptsGot};
+  MM.bad = MM.nAll >= 10 && MM.n < MM.nAll / 2;   // 名单里自己收到一笔到账的地址，多数和积分对不上
+}
+function profileHref(p) {
+  const f = cfg().profileUrl;
+  if (!f || !/^https?:\/\//i.test(f)) return '';
+  return f.replace(/\{address\}/g, p.addr).replace(/\{name\}/g, encodeURIComponent(p.name || ''));
+}
+function acctHTML(p, full) {
+  const nm = esc(p.name || shortA(p.addr)), h = profileHref(p);
+  const name = h ? `<a href="${esc(h)}" target="_blank" rel="noopener">${nm}</a>` : nm;
+  return full ? `${name}（${nf2.format(p.points)} PP${p.rank != null ? `，第 ${fmtInt(p.rank)} 名` : ''}）` : name;
+}
+function matchHTML(t) {
+  const m = MM && MM.T.get(tkey(t));
+  if (!m) return '';
+  const est = `推算 ${nf2.format(m.est)} PP`;
+  if (m.s === 'ok') return `→ ${acctHTML(m.acct, true)}`;
+  if (m.s === 'none') return `→ ${est}，<span class="mk no">未匹配</span>`;
+  if (m.s === 'dup') return `→ ${est}，<span class="mk q">待确认</span> 和另一笔都对上 ${acctHTML(m.acct, true)}`;
+  return `→ ${est}，<span class="mk q">待确认</span> ${m.nc} 个候选：${m.cands.map(p => acctHTML(p, true)).join('、')}${m.nc > m.cands.length ? ' 等' : ''}`;
+}
+function renderMInfo() {
+  const el = $('mInfo'), b = $('btnUseK'), k = num(cfg().ppRate);
+  b.hidden = true;
+  if (!(k > 0)) { el.textContent = '系数留空：按地址精确匹配，领取地址和账号地址不同时匹配不到。'; return; }
+  if (!PTS.size) { el.textContent = '载入积分名单后开始反查。'; return; }
+  if (!st || !st.meta) { el.textContent = '同步链上数据后开始反查。'; return; }
+  if (!MM) { el.textContent = '积分名单里没有积分数值，无法反查。'; return; }
+  let t = '';
+  if (MM.bad) {
+    t = `⚠ 名单里有 ${fmtInt(MM.nAll)} 个地址自己只收到一笔到账，按现在的系数只有 ${fmtInt(MM.n)} 个的金额和积分对得上（相差 0.5% 以内）：系数可能不对，或者名单不是 S1 积分。这些地址「到账 ÷ 积分」的中位数是 ${MM.kAll.toPrecision(10)}。`;
+    if (Math.abs(MM.kAll / MM.k - 1) > 1e-6) { b.hidden = false; b.dataset.k = String(MM.kAll); }
+  } else if (MM.n) {
+    const d = MM.kMed / MM.k - 1;
+    t = `用 ${fmtInt(MM.n)} 个样本校准（收款地址只收到一笔，地址本身在名单里，金额也对得上）：样本系数中位数 ${MM.kMed.toPrecision(10)}，和设置的系数相差${Math.abs(d) < 1e-8 ? '不到 0.000001%' : ' ' + (d > 0 ? '+' : '') + (d * 100).toPrecision(2) + '%'}；按设置的系数，95% 的样本误差在 ${fmtTol(MM.e95)} PP 以内。`;
+    if (MM.n >= 10 && Math.abs(d) > 1e-6) { b.hidden = false; b.dataset.k = String(MM.kMed); }
+  } else t = '还没有能用来校准的样本（收款地址只收到一笔，且地址本身在名单里、金额对得上）。';
+  el.textContent = t + `当前容差 ±${fmtTol(MM.tol)} PP（${MM.auto ? (MM.n >= 10 ? '按样本自动校准' : '样本不足，先用默认值') : '手动设置'}）。`;
+}
+function renderTop10() {
+  const box = $('top10');
+  box.hidden = !st || !st.meta || !AGG.size;
+  if (box.hidden || !box.open) return;
+  const dec = st.meta.decimals, sym = esc(st.meta.symbol), cmp = (x, y) => (y > x) - (y < x);
+  const top = [...AGG.values()].sort((a, b) => cmp(a.total, b.total) || (a.addr < b.addr ? -1 : 1)).slice(0, 10);
+  $('t10').innerHTML = top.map(r => {
+    const items = r.items.slice().sort((x, y) => cmp(big(x[4]), big(y[4]))), more = items.length - 8;
+    return `<li><div><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}">${shortA(r.addr)}</a> 合计 <b>${units(r.total, dec)}</b> ${sym}，${r.n} 笔</div><ul>${items.slice(0, 8).map(t => `<li><b>${units(big(t[4]), dec)}</b> ${matchHTML(t)}</li>`).join('')}${more > 0 ? `<li>还有 ${more} 笔，在下面的表格里展开「次数」查看</li>` : ''}</ul></li>`;
+  }).join('');
 }
 const lastTs = r => r.ts || tsOf(r.last);
 const progPct = () => SUM && SUM.funded != null && SUM.funded > 0n ? pctOf(SUM.dist, SUM.funded) : null;
@@ -768,9 +931,10 @@ function blank() {
   $('meta').textContent = '发放地址与代币信息同步后显示'; $('hS1').textContent = '占 S1 空投总额的比例同步后显示';
 }
 function render() {
-  if (st && st.meta) compute(); else { AGG = new Map(); SUM = null; }
+  if (st && st.meta) compute(); else { AGG = new Map(); SUM = null; MM = null; }
   renderPtsSum();
-  if (!st || !st.meta) { blank(); renderTable(); drawChart(); renderHours(); return; }
+  $('csv2').disabled = !st || !st.meta || !AGG.size;
+  if (!st || !st.meta) { blank(); renderTable(); renderTop10(); drawChart(); renderHours(); return; }
   const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg(), p = progPct();
   $('meta').innerHTML = `发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')} · 代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span>`;
   $('hDist').textContent = `${units(S.dist, dec)} ${sym}`;
@@ -794,7 +958,7 @@ function render() {
   $('btnCopy').disabled = st.scannedTo == null;
   renderRecon(dec, sym);
   if (st.ref) $('refInfo').innerHTML = `参考交易在区块 ${fmtInt(st.ref.block)}，含 ${st.ref.n} 笔 ${esc(sym)} 转出，合计 ${units(BigInt(st.ref.sum), dec)}，收款地址 ${st.ref.to} 个。代币合约 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener" class="mono">${st.token}</a>，扫描起点区块 ${fmtInt(st.start)}。`;
-  drawChart(); renderTable(); renderHours();
+  drawChart(); renderTable(); renderTop10(); renderHours();
 }
 // 「多久之前」按本机时钟算，每 15 秒刷新一次
 function tick() { const l = SUM && SUM.last; $('sLastR').textContent = l ? rel(l[5] || tsOf(l[0])) : ''; }
@@ -893,7 +1057,7 @@ function hideHover() { hov = null; const g = $('chart').querySelector('#hov'); i
 let PTS = new Map(), PSRC = [];
 async function loadPts() {
   const d = await idb.get('points');
-  PTS = new Map(); PSRC = (d && d.src) || [];
+  PTS = new Map(); PSRC = (d && d.src) || []; PTSV++;
   if (d && d.rows) for (const r of d.rows) PTS.set(r[0], {addr: r[0], name: r[1] || '', points: r[2], rank: r[3]});
 }
 function savePts() { idb.set('points', {rows: [...PTS.values()].map(p => [p.addr, p.name, p.points, p.rank]), src: PSRC}); }
@@ -916,6 +1080,7 @@ function addPts(list) {
     if (x.name) o.name = x.name; if (x.points != null) o.points = x.points; if (x.rank != null) o.rank = x.rank;
     PTS.set(x.addr, o); n++;
   }
+  if (n) PTSV++;
   return n;
 }
 function parseCSV(text) {
@@ -972,15 +1137,23 @@ function importText(text, label) {
 }
 function renderPtsSum() {
   $('ptsSum').textContent = PTS.size ? `本机已载入 ${fmtInt(PTS.size)} 条积分记录。来源：${PSRC.map(s => `${s.label}（${fmtInt(s.n)} 条，${bjFull(Math.round(s.at / 1000))}）`).join('；') || '未知'}` : '本机还没有积分数据。';
-  const cov = $('cover'), hp = $('hPts');
+  renderMInfo();
+  const cov = $('cover'), hp = $('hPts'), pc = (a, b) => (b ? a / b * 100 : 0).toFixed(2) + '%';
   hp.hidden = true;
-  if (!PTS.size) { cov.textContent = '尚未载入 S1 积分名单，用户名和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。'; return; }
-  if (!st || !st.meta) { cov.textContent = `已载入积分名单 ${fmtInt(PTS.size)} 人，同步链上数据后按地址匹配。`; return; }
+  if (!PTS.size) { cov.textContent = '尚未载入 S1 积分名单，账号和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。'; return; }
+  if (!st || !st.meta) { cov.textContent = `已载入积分名单 ${fmtInt(PTS.size)} 人，同步链上数据后开始匹配。`; return; }
+  if (MM) {
+    const n = MM.A.size, miss = [...PTS.keys()].filter(a => !MM.A.has(a) && !MM.maybe.has(a)).length;
+    hp.hidden = false;
+    hp.textContent = `按单笔到账反查：S1 积分名单 ${fmtInt(PTS.size)} 人中 ${fmtInt(n)} 人对上了这个地址的到账（${pc(n, PTS.size)}${MM.ptsAll > 0 ? `，按积分计 ${pc(MM.ptsGot, MM.ptsAll)}` : ''}）。`;
+    cov.textContent = (MM.bad ? '⚠ 系数可能不对：名单里自己收到到账的地址，多数金额和积分对不上，见下方「按单笔到账反查账号」。' : '') + `${fmtInt(MM.ok + MM.q + MM.none)} 笔到账中，${fmtInt(MM.ok)} 笔对上唯一账号，${fmtInt(MM.q)} 笔待确认，${fmtInt(MM.none)} 笔未匹配（每一笔到账 ÷ ${MM.k} 推算积分，容差 ±${fmtTol(MM.tol)} PP），点「次数」看每一笔。收款地址可以自己设置，结果只说明金额和哪个账号吻合。名单里还有 ${fmtInt(miss)} 人没对上任何一笔，可切到「名单中未领取」查看。`;
+    return;
+  }
   let inter = 0, all = 0, got = 0;
   for (const p of PTS.values()) { const v = p.points || 0; all += v; if (AGG.has(p.addr)) { inter++; got += v; } }
   hp.hidden = false;
-  hp.textContent = `S1 积分名单 ${fmtInt(PTS.size)} 人中 ${fmtInt(inter)} 人已收到这个地址的发放（${(inter / PTS.size * 100).toFixed(2)}%${all > 0 ? `，按积分计 ${(got / all * 100).toFixed(2)}%` : ''}）。`;
-  cov.textContent = `${fmtInt(AGG.size)} 个领取地址中有 ${fmtInt(inter)} 个对上了积分名单${AGG.size ? `（${(inter / AGG.size * 100).toFixed(2)}%）` : ''}，用户名和积分按地址匹配。名单里还有 ${fmtInt(PTS.size - inter)} 人没收到，可切到「名单中未领取」查看。`;
+  hp.textContent = `S1 积分名单 ${fmtInt(PTS.size)} 人中 ${fmtInt(inter)} 人已收到这个地址的发放（${pc(inter, PTS.size)}${all > 0 ? `，按积分计 ${pc(got, all)}` : ''}）。`;
+  cov.textContent = `${fmtInt(AGG.size)} 个领取地址中有 ${fmtInt(inter)} 个对上了积分名单${AGG.size ? `（${pc(inter, AGG.size)}）` : ''}，账号和积分按地址精确匹配。名单里还有 ${fmtInt(PTS.size - inter)} 人没收到，可切到「名单中未领取」查看。`;
 }
 
 /* ---------- Predict API ---------- */
@@ -1048,23 +1221,35 @@ async function fetchApi() {
 /* ---------- 领取地址表 ---------- */
 let view = 'got', sortK = 'amt', sortD = -1, page = 0, Q = '', QA = null;
 const PS = 50, opened = new Set();
-const ratio = r => r.n && r.p && r.p.points > 0 && st && st.meta ? toNum(r.total, st.meta.decimals) / r.p.points : null;
+const ratio = r => { if (!r.n || !st || !st.meta) return null; const p = r.m ? r.m.pts : r.p && r.p.points; return p > 0 ? toNum(r.total, st.meta.decimals) / p : null; };
 const fmtRatio = x => x == null ? '—' : x >= 100 ? x.toFixed(1) : x >= 1 ? x.toFixed(3) : x.toPrecision(3);
 const blankRow = (addr, p) => ({addr, total: 0n, n: 0, last: 0, tx: '', ts: 0, items: [], p});
+const NOM = {accts: [], maybe: [], ok: 0, q: 0, none: 0, pts: 0, rank: Infinity};
 // 搜索框里只有地址（可多个，任意分隔）时按地址逐个查询，没领取的也列出来
 function setQ(v) {
   Q = v.trim(); QA = null;
   const m = Q.match(/0x[0-9a-fA-F]{40}/g);
   if (m && !Q.replace(/0x[0-9a-fA-F]{40}/g, '').replace(/[\s,;，；、|]+/g, '')) QA = [...new Set(m.map(a => a.toLowerCase()))];
 }
+// 查的是积分名单里的账号地址，它本身没收到发放、但按金额反查对上了别的收款地址时，单独列一行
+function acctRow(a) {
+  const l = MM && MM.A.get(a);
+  if (!l) return null;
+  const t = l[l.length - 1];
+  return {addr: a, total: l.reduce((s, x) => s + big(x[4]), 0n), n: l.length, last: t[0], tx: t[1], ts: t[5], items: l, p: PTS.get(a), via: [...new Set(l.map(x => x[3]))]};
+}
 function rowsAll() {
+  const withM = r => ({...r, p: PTS.get(r.addr), m: MM ? MM.R.get(r.addr) || NOM : null});
   let rows;
-  if (QA) rows = QA.map(a => { const r = AGG.get(a); return r ? {...r, p: PTS.get(a)} : blankRow(a, PTS.get(a)); });
+  if (QA) rows = QA.map(a => { const r = AGG.get(a); return r ? withM(r) : acctRow(a) || blankRow(a, PTS.get(a)); });
   else {
-    rows = view === 'got' ? [...AGG.values()].map(r => ({...r, p: PTS.get(r.addr)})) : [...PTS.values()].filter(p => !AGG.has(p.addr)).map(p => blankRow(p.addr, p));
-    if (Q) { const q = Q.toLowerCase(); rows = rows.filter(r => r.addr.includes(q) || (r.p && r.p.name || '').toLowerCase().includes(q)); }
+    rows = view === 'got' ? [...AGG.values()].map(withM) : [...PTS.values()].filter(p => MM ? !MM.A.has(p.addr) && !MM.maybe.has(p.addr) : !AGG.has(p.addr)).map(p => blankRow(p.addr, p));
+    if (Q) {
+      const q = Q.toLowerCase(), has = p => !!p && (p.name || '').toLowerCase().includes(q);
+      rows = rows.filter(r => r.addr.includes(q) || (r.m ? r.m.accts.some(has) || r.m.maybe.some(has) : has(r.p)));
+    }
   }
-  const key = {amt: r => r.total, pts: r => r.p?.points ?? -1, rank: r => r.p?.rank ?? Infinity, last: r => r.last, n: r => r.n, ratio: r => ratio(r) ?? -1}[sortK];
+  const key = {amt: r => r.total, pts: r => (r.m ? r.m.pts : r.p?.points) || -1, rank: r => (r.m ? r.m.rank : r.p?.rank) ?? Infinity, last: r => r.last, n: r => r.n, ratio: r => ratio(r) ?? -1}[sortK];
   rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortD || (a.addr < b.addr ? -1 : 1); });
   return rows;
 }
@@ -1072,14 +1257,14 @@ function emptyMsg() {
   if (view === 'miss' && !PTS.size) return '先在下方「S1 积分与用户名」里拉取或导入名单，才能看到谁还没领取。';
   if (Q) return '没有匹配的地址或用户名。查完整地址时请粘贴 0x 开头的 42 位地址。';
   if (!st || !st.meta) return busy ? '正在同步链上数据…' : '还没有链上数据，点上方「同步链上数据」。';
-  return view === 'got' ? '扫描范围内还没有领取记录。' : '名单里的人都已经收到发放了。';
+  return view === 'got' ? '扫描范围内还没有领取记录。' : MM ? '名单里的账号都对上了到账，或在待确认里。' : '名单里的人都已经收到发放了。';
 }
 function renderQinfo(rows, dec, sym) {
   const el = $('qinfo');
   el.hidden = !QA;
   if (!QA) return;
-  const got = rows.filter(r => r.n), sum = got.reduce((s, r) => s + r.total, 0n), inPts = rows.filter(r => r.p).length;
-  el.textContent = `查询 ${fmtInt(QA.length)} 个地址：${fmtInt(got.length)} 个已领取${got.length ? `，合计 ${units(sum, dec)} ${sym}` : ''}；${fmtInt(QA.length - got.length)} 个未领取${PTS.size ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。` +
+  const got = rows.filter(r => r.n), sum = got.reduce((s, r) => s + r.total, 0n), inPts = rows.filter(r => r.p).length, via = rows.filter(r => r.via).length;
+  el.textContent = `查询 ${fmtInt(QA.length)} 个地址：${fmtInt(got.length)} 个已领取${via ? `（其中 ${fmtInt(via)} 个是积分名单里的账号，按金额反查领到了别的地址）` : ''}${got.length ? `，合计 ${units(sum, dec)} ${sym}` : ''}；${fmtInt(QA.length - got.length)} 个未领取${PTS.size ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。` +
     (st && st.scannedTo != null ? `链上数据截至区块 ${fmtInt(st.scannedTo)}（北京时间 ${bj(tsOf(st.scannedTo))}），刚领取的等几秒后点「同步链上数据」。` : '还没有链上数据，点上方「同步链上数据」。');
 }
 const HEADS = {pts: 'S1 积分', rank: '排名', amt: '已领取', n: '次数', last: '最近领取（北京时间）', ratio: '到账/积分'};
@@ -1095,38 +1280,68 @@ function setSort(k, d) {
   $('sort').value = k; $('dir').textContent = sortD < 0 ? '↓ 降序' : '↑ 升序';
   renderTable();
 }
+const addrA = a => `<a class="mono" href="${scan$('address', a)}" target="_blank" rel="noopener" title="${a}">${shortA(a)}</a>`;
+function acctCell(r) {
+  const m = r.m, p = r.p;
+  if (m) {
+    const h = (m.accts.length ? m.accts.slice(0, 2).map(x => acctHTML(x)).join('、') + (m.accts.length > 2 ? ` 等 ${m.accts.length} 个` : '') : '') + (m.q ? ` <span class="mk q">${m.q} 笔待确认</span>` : '');
+    return h || '<span class="muted">未匹配</span>';
+  }
+  return p && (p.name || r.via) ? acctHTML(p) : '<span class="muted">—</span>';
+}
 function renderTable() {
   const rows = rowsAll(), pages = Math.max(1, Math.ceil(rows.length / PS));
   page = Math.min(page, pages - 1);
   const dec = st?.meta?.decimals ?? 18, sym = st?.meta?.symbol || 'PREDICT';
   renderHead(sym); renderQinfo(rows, dec, sym);
   $('tb').innerHTML = rows.slice(page * PS, page * PS + PS).map((r, i) => {
-    const p = r.p, open = opened.has(r.addr);
+    const p = r.p, m = r.m, open = opened.has(r.addr);
+    const pts = m ? (m.pts > 0 ? m.pts : null) : p ? p.points : null, rk = m ? (m.rank < Infinity ? m.rank : null) : p ? p.rank : null;
     const main = `<tr>
 <td class="num" data-l="#">${page * PS + i + 1}</td>
-<td data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}">${shortA(r.addr)}</a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button></td>
-<td class="nm" data-l="用户名">${p && p.name ? esc(p.name) : '<span class="muted">—</span>'}</td>
-<td class="num" data-l="S1 积分">${p && p.points != null ? nf2.format(p.points) : '—'}</td>
-<td class="num" data-l="排名">${p && p.rank != null ? fmtInt(p.rank) : '—'}</td>
+<td data-l="领取地址">${addrA(r.addr)}<button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
+<td class="nm" data-l="账号">${acctCell(r)}</td>
+<td class="num" data-l="S1 积分">${pts != null ? nf2.format(pts) : '—'}</td>
+<td class="num" data-l="排名">${rk != null ? fmtInt(rk) : '—'}</td>
 <td class="num" data-l="已领取">${r.n ? units(r.total, dec) : '<span class="muted">未领取</span>'}</td>
 <td class="num" data-l="次数">${r.n ? `<button class="lnk" data-x="${r.addr}" aria-expanded="${open}">${r.n} 笔 ${open ? '▴' : '▾'}</button>` : '—'}</td>
 <td data-l="最近领取">${r.n ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : '—'}</td>
 <td class="num" data-l="到账/积分">${fmtRatio(ratio(r))}</td></tr>`;
-    return main + (open && r.n ? `<tr class="det"><td colspan="9"><div class="det-in">${r.items.map(t => `<div><span>${bjFull(t[5] || tsOf(t[0]))}</span><b>${units(big(t[4]), dec)} ${esc(sym)}</b><a class="mono" href="${scan$('tx', t[1])}" target="_blank" rel="noopener">${t[1].slice(0, 12)}…</a><span class="muted">区块 ${fmtInt(t[0])}</span></div>`).join('')}</div></td></tr>` : '');
+    return main + (open && r.n ? `<tr class="det"><td colspan="9"><div class="det-in">${r.items.map(t => `<div><span>${bjFull(t[5] || tsOf(t[0]))}</span><b>${units(big(t[4]), dec)} ${esc(sym)}</b>${r.via ? `<span>到 ${addrA(t[3])}</span>` : ''}<a class="mono" href="${scan$('tx', t[1])}" target="_blank" rel="noopener">${t[1].slice(0, 12)}…</a><span class="muted">区块 ${fmtInt(t[0])}</span>${MM ? `<span class="mt">${matchHTML(t)}</span>` : ''}</div>`).join('')}</div></td></tr>` : '');
   }).join('') || `<tr><td colspan="9" class="empty">${esc(emptyMsg())}</td></tr>`;
   $('pinfo').textContent = `第 ${page + 1} / ${pages} 页 · 共 ${fmtInt(rows.length)} 条`;
   $('prev').disabled = page <= 0; $('next').disabled = page >= pages - 1;
 }
-function exportCSV() {
-  const rows = rowsAll(), dec = st?.meta?.decimals ?? 18;
-  const q = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
-  const safe = v => /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
-  const lines = [['地址', '用户名', 'S1积分', '排名', '已领取数量', '领取次数', '最近领取时间(北京时间)', '最近领取交易'].join(',')]
-    .concat(rows.map(r => [r.addr, safe(r.p?.name || ''), r.p?.points ?? '', r.p?.rank ?? '', r.n ? units(r.total, dec, 6).replace(/,/g, '') : '0', r.n, r.n ? bjFull(lastTs(r)) : '', r.tx].map(q).join(',')));
+const csvQ = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+const csvSafe = v => /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+const r4 = x => x == null ? '' : Math.round(x * 1e4) / 1e4;
+function saveCSV(lines, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}));
-  a.download = `predict-airdrop-${QA ? 'lookup' : view === 'got' ? 'claimed' : 'unclaimed'}.csv`;
+  a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function exportCSV() {
+  const rows = rowsAll(), dec = st?.meta?.decimals ?? 18, accts = r => r.m ? r.m.accts : r.p ? [r.p] : [];
+  const lines = [['地址', '账号', '账号地址', 'S1积分', '排名', '已领取数量', '领取次数', '待确认笔数', '未匹配笔数', '最近领取时间(北京时间)', '最近领取交易', '到账地址'].join(',')]
+    .concat(rows.map(r => { const a = accts(r); return [r.addr, csvSafe(a.map(p => p.name || '').join(' | ')), a.map(p => p.addr).join(' | '), r.m ? (r.m.pts ? r4(r.m.pts) : '') : r.p?.points ?? '', r.m ? (r.m.rank < Infinity ? r.m.rank : '') : r.p?.rank ?? '',
+      r.n ? units(r.total, dec, 6).replace(/,/g, '') : '0', r.n, r.m ? r.m.q : '', r.m ? r.m.none : '', r.n ? bjFull(lastTs(r)) : '', r.tx, r.via ? r.via.join(' | ') : ''].map(csvQ).join(','); }));
+  saveCSV(lines, `predict-airdrop-${QA ? 'lookup' : view === 'got' ? 'claimed' : 'unclaimed'}.csv`);
+}
+// 逐笔导出：收款地址 → 单笔到账 → 推算积分 → 对上的账号 → 主页
+function exportXferCSV() {
+  if (!st || !st.meta) return;
+  const dec = st.meta.decimals, seen = new Set(), ST = {ok: '对上', none: '未匹配', multi: '待确认（多个候选）', dup: '待确认（同一账号对上多笔）'};
+  const lines = [['收款地址', '区块', '时间(北京时间)', '交易哈希', 'logIndex', '到账数量', '推算积分', '状态', '账号', '账号地址', 'S1积分', '排名', '主页', '候选数'].join(',')];
+  for (const r of rowsAll()) for (const t of r.items) {
+    const key = tkey(t);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const m = MM && MM.T.get(key), a = !m ? [] : m.s === 'multi' ? m.cands : m.acct ? [m.acct] : [];
+    lines.push([t[3], t[0], bjFull(t[5] || tsOf(t[0])), t[1], t[2], units(big(t[4]), dec, 6).replace(/,/g, ''), m ? r4(m.est) : '', m ? ST[m.s] : '',
+      csvSafe(a.map(p => p.name || '').join(' | ')), a.map(p => p.addr).join(' | '), a.map(p => p.points).join(' | '), a.map(p => p.rank ?? '').join(' | '), a.map(profileHref).filter(Boolean).join(' | '), m ? m.nc : ''].map(csvQ).join(','));
+  }
+  saveCSV(lines, `predict-airdrop-transfers${QA ? '-lookup' : ''}.csv`);
 }
 function summaryText() {
   const {decimals: dec, symbol: sym} = st.meta, S = SUM, u = v => units(v, dec), p = progPct(), s1 = num(cfg().s1Total);
@@ -1199,12 +1414,16 @@ svg.addEventListener('keydown', e => {
   e.preventDefault(); showHover(i);
 });
 $('csv').onclick = exportCSV;
+$('csv2').onclick = exportXferCSV;
+for (const id of ['f_ppRate', 'f_ppTol', 'f_profileUrl']) $(id).onchange = () => { saveSettings(); render(); };
+$('btnUseK').onclick = e => { $('f_ppRate').value = e.currentTarget.dataset.k; saveSettings(); render(); };
+$('top10').addEventListener('toggle', renderTop10);
 $('btnApi').onclick = fetchApi;
 $('btnApiStop').onclick = () => { apiStop = true; };
 for (const id of ['f_apiBase', 'f_apiPath', 'f_apiParams', 'f_apiProxy', 'f_apiKey', 'f_rememberKey']) $(id).addEventListener('change', saveSettings);
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { importText(await f.text(), `文件 ${f.name}`); } catch (err) { say('ptsStatus', '读取文件失败：' + err.message, 'bad'); } e.target.value = ''; };
 $('btnPaste').onclick = () => { if ($('paste').value.trim()) importText($('paste').value, '粘贴内容'); };
-$('btnClearPts').onclick = () => { PTS = new Map(); PSRC = []; ptsCleared = true; savePts(); render(); say('ptsStatus', '已清空积分数据', 'ok'); };
+$('btnClearPts').onclick = () => { PTS = new Map(); PSRC = []; PTSV++; ptsCleared = true; savePts(); render(); say('ptsStatus', '已清空积分数据', 'ok'); };
 const chartRO = new ResizeObserver(() => drawChart());
 chartRO.observe($('chart'));
 
