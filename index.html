@@ -47,7 +47,7 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);fon
 .chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px;cursor:pointer;color:var(--ink)}
 .chk input{width:18px;height:18px;min-height:0;margin:0}
 .status{margin:12px 0 6px;font-size:14px;color:var(--muted);min-height:1.5em;overflow-wrap:anywhere}
-.status[data-k=ok]{color:var(--ok)}.status[data-k=bad]{color:var(--bad)}
+.status[data-k=ok]{color:var(--ok)}.status[data-k=bad]{color:var(--bad)}.status[data-k=warn]{color:var(--warn)}
 .prog{height:3px;background:var(--line);border-radius:3px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
 .fig{position:relative;min-height:330px}
@@ -207,7 +207,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 <section class="band alt" id="pts">
   <div class="wrap">
     <h2>S1 积分与用户名</h2>
-    <p class="muted">链上只有地址。积分和用户名要从 Predict 官方 API 拉取（需要你自己的 API Key），或导入你手上的 S1 名单文件，然后按地址精确匹配。数据只保存在本机浏览器。</p>
+    <p class="muted">链上只有地址。积分和用户名要从 Predict 官方 API 拉取（需要你自己的 API Key），或导入你手上的 S1 名单文件，然后按地址精确匹配。网站配置了后台名单时会自动载入。数据只保存在本机浏览器。</p>
     <p id="ptsSum"></p>
     <div class="cards">
       <div class="card">
@@ -246,6 +246,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
         <label>或起始区块（填了就优先用它）<input id="f_startBlock" inputmode="numeric" placeholder="按起始时间自动定位"></label>
         <label>RPC 节点（每行一个，需支持跨域和 eth_getLogs）<textarea id="f_rpcs" rows="5"></textarea></label>
         <label>排除地址（转给这些地址的不算发放）<textarea id="f_exclude" rows="5" placeholder="每行一个地址"></textarea></label>
+        <label>后台数据地址（后台定时生成的 data.json；留空则只用浏览器自己查）<input id="f_snapUrl" autocomplete="off" placeholder="data.json"></label>
       </div>
       <p class="muted" id="refInfo"></p>
       <div class="actions" style="margin-bottom:14px"><button id="btnSave" class="primary">保存并重新同步</button><button id="btnReset">清空链上缓存后重扫</button></div>
@@ -260,7 +261,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 <footer class="band foot">
   <div class="wrap">
     <p>数据来源：进度和领取地址来自 BSC 链上代币合约的 Transfer 事件（从发放地址转出即计为发放），余额用 balanceOf 读取，并用「转入 − 转出 = 余额」对账。S1 积分和用户名来自你提供的 Predict API Key 或名单文件，按地址精确匹配；领取地址与 Predict 账户地址不同时匹配不到。</p>
-    <p>所有数据只缓存在本机浏览器（IndexedDB 和 localStorage），不会上传。非官方工具，数字仅供参考，以链上数据和 predict.fun 官方为准。</p>
+    <p>网站配置了后台定时更新时，打开页面会先读取同一网站上的 data.json 和 points.json，再由浏览器补查最新区块。所有数据只缓存在本机浏览器（IndexedDB 和 localStorage），不会上传。非官方工具，数字仅供参考，以链上数据和 predict.fun 官方为准。</p>
   </div>
 </footer>
 
@@ -285,6 +286,7 @@ const DEF = {
   apiParams: '',
   apiKey: '',
   apiProxy: '',
+  snapUrl: 'data.json',
   rememberKey: false,
   autoRefresh: false
 };
@@ -391,7 +393,8 @@ async function call(ep, method, params, timeout = 25000) {
 }
 const usable = logs => EPS.filter(e => e.ok && (!logs || e.logs));
 function pick(logs) { const u = usable(logs); if (!u.length) throw new Error(logs ? '没有能查日志的 RPC 节点了' : '没有可用的 RPC 节点了'); return u[rr++ % u.length]; }
-function fail(ep, e) { ep.fails++; if (ep.fails >= 5 && ep.ok) { ep.ok = false; log(`暂停使用 ${host(ep.url)}（连续出错：${e.message}）`); } }
+// 连续出错 5 次暂停这个节点；但最后一个能用的节点不暂停（比如唯一的节点偶尔限流），靠退避重试，连续失败太多次才放弃
+function fail(ep, e) { ep.fails++; if (ep.fails >= 5 && ep.ok && usable(ep.logs).length > 1) { ep.ok = false; log(`暂停使用 ${host(ep.url)}（连续出错：${e.message}）`); } }
 async function rpc(method, params, o = {}) {
   let last; const n = o.tries || Math.max(3, usable(o.logs).length + 1);
   for (let i = 0; i < n; i++) {
@@ -604,8 +607,9 @@ async function scan(from, to) {
 async function sync() {
   if (busy) return;
   busy = true; stopReq = false; setBusy(true); prog(0);
-  const c = cfg(); saveSettings();
+  let c = cfg(); saveSettings();
   try {
+    if (await loadSnapshot()) { loadPtsSnap(); render(); c = cfg(); }
     const D = dists(c);
     if (!D.length) throw new Error('请在「设置」里填写发放地址');
     if (c.token && !isAddr(c.token)) throw new Error('代币合约地址格式不对');
@@ -649,9 +653,73 @@ async function sync() {
     st.updated = Date.now(); persist(); prog(1);
     status(stopReq ? `已停止，数据同步到区块 ${fmtInt(st.scannedTo)}` : `已同步到区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）`, stopReq ? '' : 'ok');
   } catch (e) {
-    console.error(e); status('同步失败：' + e.message, 'bad'); log('同步失败：' + e.message);
-    if (/RPC|节点|eth_getLogs/.test(e.message)) $('settings').open = true;
-  } finally { busy = false; setBusy(false); render(); schedule(); }
+    console.error(e); log('同步失败：' + e.message);
+    const rpcErr = /RPC|节点|eth_getLogs/.test(e.message);
+    if (SNAP && st && st.key === SNAP.key && st.meta && st.scannedTo != null) status(`正在显示后台数据（区块 ${fmtInt(st.scannedTo)}，北京时间 ${bjFull(tsOf(st.scannedTo))}）。浏览器${rpcErr ? '连不上 RPC 节点' : '补查最新区块时出错'}，之后的区块等后台下次更新（大约每 10 分钟）。`, 'warn');
+    else { status('同步失败：' + e.message, 'bad'); if (rpcErr) $('settings').open = true; }
+  } finally { busy = false; noSnapOnce = false; setBusy(false); render(); schedule(); }
+}
+
+/* ---------- 后台数据：后台定时生成的 data.json / points.json ---------- */
+let SNAP = null, snapTag = '', ptsTag = '', snapAt = 0, noSnapOnce = false, ptsCleared = false;
+const CHAIN = ['distributor', 'refTx', 'token', 'startTime', 'startBlock'];
+const pickChain = o => CHAIN.map(k => String(o[k] || '').trim().toLowerCase()).join('|');
+function snapURL(name) {
+  const v = cfg().snapUrl;
+  if (!v) return null;
+  try { const u = new URL(v, location.href); return /^https?:$/.test(u.protocol) ? (name ? new URL(name, u) : u) : null; } catch { return null; }
+}
+// 有新数据返回 true。后台数据比本机缓存新时替换本机缓存，浏览器再从它的终点往后补查
+async function loadSnapshot(force) {
+  const u = snapURL();
+  if (!u || noSnapOnce || (!force && Date.now() - snapAt < 50000)) return false;
+  snapAt = Date.now();
+  let r, j;
+  try { r = await fetch(u, {cache: 'no-cache'}); if (!r.ok) return false; } catch { return false; }
+  const tag = r.headers.get('etag') || r.headers.get('last-modified') || '';
+  if (tag && tag === snapTag) return false;
+  try { j = await r.json(); } catch { return false; }
+  if (!j || j.kind !== 'predict-airdrop-snapshot' || j.v !== 1 || !Array.isArray(j.out) || !Array.isArray(j.txs) || !Array.isArray(j.dists) || !j.cfg) return false;
+  snapTag = tag;
+  let c = cfg();
+  if (pickChain(c) !== pickChain(j.cfg)) {
+    // 访客没改过发放地址、代币和起始设置（还是默认值，或上次跟随后台的值）时，跟随后台；改过就不用后台数据
+    const mine = pickChain(c);
+    if (mine !== pickChain(DEF) && mine !== ls.get('pa.snapCfg', '')) { log('后台数据的发放地址、代币或起始设置和你在「设置」里改过的不同，没有使用后台数据'); return false; }
+    for (const k of CHAIN) $('f_' + k).value = j.cfg[k] || '';
+    c = cfg(); saveSettings();
+    log('「设置」里的发放地址、代币和起始设置已跟随后台数据');
+  }
+  ls.set('pa.snapCfg', pickChain(c));
+  const D = dists(c), dk = D.join(','), spec = c.startBlock || c.startTime;
+  if (dk !== j.dists.join(',') || spec !== j.spec) return false;
+  SNAP = {key: `st|${j.token}|${dk}`, at: j.generatedAt, block: j.scannedTo};
+  if (j.ref) { const refs = ls.get(RK, {}); refs[dk + '|' + c.refTx.toLowerCase()] = j.ref; ls.set(RK, refs); }
+  const key = `st|${j.token}|${dk}`;
+  if (!st || st.key !== key) { const s = await idb.get(key); if (s && s.v === 1) useState(s); }
+  if (st && st.key === key && st.spec === j.spec && st.meta && st.scannedTo != null && st.scannedTo >= j.scannedTo) return true;
+  useState({v: 1, key, token: j.token, dists: j.dists, spec: j.spec, start: j.start, scannedTo: j.scannedTo, meta: j.meta, ref: j.ref || null,
+    balance: j.balance, balExact: j.balBlock != null && j.balBlock === j.scannedTo, balBlock: j.balBlock, anchors: j.anchors || [],
+    out: j.out.map(r => [r[0], j.txs[r[1]], r[2], r[3], r[4], r[5], j.dists[r[6]] || j.dists[0]]), inn: j.inn.map(r => r.slice(0, 5))});
+  persist();
+  log(`载入后台数据：扫到区块 ${fmtInt(j.scannedTo)}，后台更新于北京时间 ${bjFull(j.generatedAt)}`);
+  return true;
+}
+async function loadPtsSnap() {
+  const u = snapURL('points.json');
+  if (!u) return;
+  let r, j;
+  try { r = await fetch(u, {cache: 'no-cache'}); if (!r.ok) return; } catch { return; }
+  const tag = r.headers.get('etag') || r.headers.get('last-modified') || '';
+  if (tag && tag === ptsTag) return;
+  try { j = await r.json(); } catch { return; }
+  ptsTag = tag;
+  // 名单比上次载入的新才载入；本机没有积分数据时也载入（这次打开页面后手动清空过的除外）
+  if (!j || j.kind !== 'predict-airdrop-points' || !Array.isArray(j.rows) || !(j.generatedAt > ls.get('pa.ptsSnap', 0) || (!PTS.size && !ptsCleared))) return;
+  const n = addPts(j.rows.map(x => ({address: x[0], name: x[1], points: x[2], rank: x[3]})));
+  PSRC = [{label: '后台名单', n, at: j.generatedAt * 1000}, ...PSRC.filter(x => x.label !== '后台名单')].slice(0, 6);
+  savePts(); ls.set('pa.ptsSnap', j.generatedAt); render();
+  log(`载入后台积分名单 ${fmtInt(n)} 条`);
 }
 function setBusy(b) {
   $('btnSync').disabled = b; $('btnSync').textContent = b ? '同步中…' : '同步链上数据';
@@ -1081,7 +1149,7 @@ $('btnStop').onclick = () => { stopReq = true; status('正在停止…'); };
 $('f_autoRefresh').onchange = () => { saveSettings(); schedule(); };
 $('btnCopy').onclick = async () => { if (!st || !st.meta || st.scannedTo == null) return; flash($('btnCopy'), await copyText(summaryText()) ? '已复制 ✓' : '复制失败，浏览器不允许'); };
 $('btnSave').onclick = () => { saveSettings(); sync(); };
-$('btnReset').onclick = async () => { if (busy) return; if (st) await idb.del(st.key); st = null; AGG = new Map(); SUM = null; ls.set(RK, {}); render(); sync(); };
+$('btnReset').onclick = async () => { if (busy) return; if (st) await idb.del(st.key); st = null; AGG = new Map(); SUM = null; ls.set(RK, {}); noSnapOnce = true; render(); sync(); };
 $('f_exclude').onchange = () => { saveSettings(); render(); };
 $('f_s1Total').onchange = () => { saveSettings(); render(); };
 // 搜索内容写进网址 #q=…，收藏或转发链接就能直接查这些地址
@@ -1136,7 +1204,7 @@ $('btnApiStop').onclick = () => { apiStop = true; };
 for (const id of ['f_apiBase', 'f_apiPath', 'f_apiParams', 'f_apiProxy', 'f_apiKey', 'f_rememberKey']) $(id).addEventListener('change', saveSettings);
 $('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { importText(await f.text(), `文件 ${f.name}`); } catch (err) { say('ptsStatus', '读取文件失败：' + err.message, 'bad'); } e.target.value = ''; };
 $('btnPaste').onclick = () => { if ($('paste').value.trim()) importText($('paste').value, '粘贴内容'); };
-$('btnClearPts').onclick = () => { PTS = new Map(); PSRC = []; savePts(); render(); say('ptsStatus', '已清空积分数据', 'ok'); };
+$('btnClearPts').onclick = () => { PTS = new Map(); PSRC = []; ptsCleared = true; savePts(); render(); say('ptsStatus', '已清空积分数据', 'ok'); };
 const chartRO = new ResizeObserver(() => drawChart());
 chartRO.observe($('chart'));
 
@@ -1151,6 +1219,7 @@ chartRO.observe($('chart'));
   if (token && D.length) { const s = await idb.get(`st|${token}|${D.join(',')}`); if (s && s.v === 1) { useState(s); st.ref = ref && ref.token === token ? ref : null; } }
   render();
   if (q0) $('list').scrollIntoView({block: 'start'});
+  if (snapURL()) { status('读取后台数据…'); if (await loadSnapshot(true)) render(); await loadPtsSnap(); }
   sync();
 })();
 })();

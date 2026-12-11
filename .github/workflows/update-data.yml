@@ -1,0 +1,77 @@
+# 后台定时更新：扫描 BSC 链上发放记录，生成 data.json（和 points.json），连同 index.html 一起发布到 GitHub Pages。
+# 第一次用之前：仓库 Settings → Pages → Build and deployment → Source 选「GitHub Actions」。
+# 可选：Settings → Secrets and variables → Actions 里加 BSC_RPC（自己的节点地址）和 PREDICT_API_KEY（积分榜）。
+# 想停掉：Actions → 更新空投数据 → 右上角 ··· → Disable workflow。
+name: 更新空投数据
+
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'   # 大约每 10 分钟；GitHub 繁忙时会推迟
+  workflow_dispatch:
+  push:
+    paths: [index.html, backend/**, points/**, .github/workflows/update-data.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      ok: ${{ steps.pages.outputs.ok }}
+    steps:
+      - id: pages
+        name: 检查 GitHub Pages 是否已开启
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$EVENT" = "push" ] && [ "$REF" != "$DEFAULT_BRANCH" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"; echo "不是默认分支，跳过发布"; exit 0
+          fi
+          t=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || true)
+          if [ "$t" = "workflow" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages 还没开启，或者来源不是 GitHub Actions。到 Settings → Pages → Source 选「GitHub Actions」后就会开始更新。"
+          fi
+
+  update:
+    needs: check
+    if: needs.check.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: 扫描链上数据，生成 data.json / points.json
+        env:
+          PREV_BASE: ${{ steps.pages.outputs.base_url }}
+          BSC_RPC: ${{ secrets.BSC_RPC }}
+          PREDICT_API_KEY: ${{ secrets.PREDICT_API_KEY }}
+        run: node backend/update.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
