@@ -29,10 +29,12 @@ p{margin:0 0 8px}
 .crumb{margin:0;color:var(--muted);font-size:14px}
 .meta{font-size:14px;color:var(--muted);margin-bottom:14px}.meta .mono,.meta a{white-space:nowrap}
 .slab{background:var(--hl);color:#101418;border-radius:14px;padding:18px 20px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:end}
-.big{font-size:clamp(56px,9vw,96px);font-weight:800;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.big{font-size:clamp(56px,9vw,96px);font-weight:800;line-height:.95;letter-spacing:-.02em;white-space:nowrap}
 .big small{font-size:.42em;font-weight:700;margin-left:2px}
-.slab-r{font-size:15px;line-height:1.55;padding-bottom:6px}
-.slab-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.slab-r{font-size:16px;line-height:1.4;padding-bottom:4px}
+.slab-r div+div{margin-top:8px}
+.slab-r span{display:block;font-size:13px;opacity:.72}
+.slab-r b{display:block;white-space:nowrap}
 .bar{grid-column:1/-1;height:10px;background:rgba(16,20,24,.16);border-radius:99px;overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;width:0;background:#101418;border-radius:inherit;transition:width .6s ease}
 .note{margin:10px 0 0;font-size:15px}
@@ -49,19 +51,26 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);fon
 .prog{height:3px;background:var(--line);border-radius:3px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
 .fig{position:relative;min-height:330px}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.fig .area{fill:var(--ink);opacity:.08}.fig .line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
-.fig .grid{stroke:var(--line)}.fig .cap{stroke:var(--muted);stroke-dasharray:4 4}
-.fig text{fill:var(--muted);font-size:12px}.fig .ttl{fill:var(--ink);font-size:13px;font-weight:600}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:pan-y;border-radius:6px}
+.fig .area{fill:var(--ink);opacity:.08}.fig .line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fig .grid{stroke:var(--line)}.fig .cap{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+.fig text{fill:var(--muted);font-size:12px}.fig .ttl{fill:var(--ink);font-size:13px;font-weight:600}.fig .lab{fill:var(--ink);font-size:13px;font-weight:600}
 .fig .dot{fill:var(--hl);stroke:var(--ink);stroke-width:2}
+.fig .hair{stroke:var(--ink);stroke-width:1;opacity:.45}.fig .hdot{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.tip{position:absolute;top:0;left:0;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;line-height:1.5;white-space:nowrap;box-shadow:0 6px 20px rgba(16,20,24,.14)}
+.tip b{display:block;font-size:16px;color:var(--ink)}.tip span{display:block;color:var(--muted)}
 .stats{padding-top:0}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
 .kpis>div{padding:14px 14px 14px 0}
-.stats span{display:block;font-size:13px;color:var(--muted)}
-.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stats em{display:block;font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap}
-.recon{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.kpis span{display:block;font-size:13px;color:var(--muted)}
+.kpis b{display:block;font-size:20px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis em{display:block;font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pulse{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.pulse span{display:inline-block;max-width:100%}.pulse b{color:var(--ink);font-weight:600;white-space:nowrap}.pulse .sep{font-style:normal}
+.recon{margin:8px 0 0;font-size:14px;color:var(--muted)}
 .recon.ok{color:var(--ok)}.recon.warn{color:var(--warn)}
+#hourly{margin-top:14px}
+.hours{max-width:760px;font-size:14px}.hours td{padding:6px 10px}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;resize:vertical}
@@ -74,9 +83,15 @@ textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-s
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{font-size:13px;font-weight:600;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
 th.num{text-align:right}
+th .sk{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-height:0;border-radius:4px;white-space:nowrap}
+th .sk:hover,th[aria-sort] .sk{color:var(--ink)}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 td.nm{max-width:16em;overflow-wrap:anywhere}
 .lnk{min-height:30px;padding:0;border:0;background:none;color:var(--link);font-size:15px;white-space:nowrap}
+.cp{min-height:0;margin-left:8px;padding:1px 7px;font-size:12px;border-radius:6px;color:var(--muted);vertical-align:1px}
+@media (hover:hover){.cp{opacity:0}tr:hover .cp,.cp:focus-visible{opacity:1}}
+@media (hover:none){.cp{padding:5px 10px}}
+.qinfo{margin:-2px 0 12px;font-size:14px}
 tr.det td{background:var(--soft);padding:10px 14px}
 .det-in{display:grid;gap:4px;font-size:14px}
 .det-in div{display:flex;flex-wrap:wrap;gap:2px 14px}
@@ -96,11 +111,13 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 @media (max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.cards,.grid2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{min-height:250px}.slab{grid-template-columns:minmax(0,1fr)}
+  .pulse span{display:block}.pulse .sep{display:none}
   table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
   .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start;max-width:none}
   .stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);white-space:normal}
   .stack td:empty{display:none}.stack tr.det td{padding:10px}.stack tr.det td::before,.stack td.empty::before{content:none}.stack td.empty{padding:20px 0}
 }
+@media (prefers-color-scheme:dark){.tip{box-shadow:0 6px 20px rgba(0,0,0,.5)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -114,21 +131,23 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
       <div class="slab">
         <div class="big"><span id="pct">—</span><small>%</small></div>
         <div class="slab-r">
-          <div>已发放 <b id="hDist">—</b></div>
-          <div>地址总额 <b id="hBase">—</b><span>（已发放 + 剩余）</span></div>
+          <div><span>已发放</span><b id="hDist">—</b></div>
+          <div><span>地址总额（已发放 + 剩余）</span><b id="hBase">—</b></div>
         </div>
         <div class="bar" aria-hidden="true"><i id="hBar"></i></div>
       </div>
       <p class="note" id="hS1">占 S1 空投总额的比例同步后显示</p>
+      <p class="note" id="hPts" hidden></p>
       <div class="actions">
         <button id="btnSync" class="primary">同步链上数据</button>
         <button id="btnStop" disabled>停止</button>
+        <button id="btnCopy" disabled title="复制一段进度文字，方便发到群里">复制进度文字</button>
         <label class="chk"><input type="checkbox" id="f_autoRefresh"> 每分钟自动刷新</label>
       </div>
       <p class="status" id="status" role="status">准备中…</p>
       <div class="prog" aria-hidden="true"><i id="prog"></i></div>
     </div>
-    <div class="fig"><svg id="chart" role="img" aria-label="累计发放曲线"></svg></div>
+    <div class="fig"><svg id="chart" role="img" tabindex="0" aria-label="累计发放曲线"></svg><div class="tip" id="tip" hidden></div></div>
   </div>
 </header>
 
@@ -139,9 +158,21 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     <div><span>领取地址（去重）</span><b id="sAddr">—</b></div>
     <div><span>批量发放交易</span><b id="sTx">—</b></div>
     <div><span>代币转账笔数</span><b id="sXfer">—</b></div>
-    <div><span>最近一笔发放</span><b id="sLast">—</b><em id="sLastB"></em></div>
+    <div><span>最近一笔发放</span><b id="sLast">—</b><em id="sLastB"></em><em id="sLastR"></em></div>
   </div>
-  <div class="wrap"><p class="recon" id="recon"></p></div>
+  <div class="wrap">
+    <p class="pulse" id="pulse"></p>
+    <p class="recon" id="recon"></p>
+    <details id="hourly">
+      <summary>每小时发放明细</summary>
+      <div class="scroll">
+        <table class="hours">
+          <thead><tr><th>时段（北京时间）</th><th class="num">发放</th><th class="num">新增领取地址</th><th class="num">累计发放</th></tr></thead>
+          <tbody id="hb"></tbody>
+        </table>
+      </div>
+    </details>
+  </div>
 </section>
 
 <section class="band" id="list" style="padding-top:8px">
@@ -149,7 +180,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     <h2>领取地址</h2>
     <p class="muted" id="cover">尚未载入 S1 积分名单，用户名和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。</p>
     <div class="toolbar">
-      <input id="q" type="search" placeholder="搜索地址或用户名" autocomplete="off" aria-label="搜索地址或用户名">
+      <input id="q" type="search" placeholder="搜索地址或用户名，可一次粘贴多个地址" autocomplete="off" aria-label="搜索地址或用户名，可一次粘贴多个地址">
       <div class="seg"><button id="vGot" class="on">已领取</button><button id="vMiss">名单中未领取</button></div>
       <select id="sort" aria-label="排序">
         <option value="amt">按已领取数量</option>
@@ -162,9 +193,10 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
       <button id="dir" aria-label="切换升降序">↓ 降序</button>
       <button id="csv">导出 CSV</button>
     </div>
+    <p class="qinfo" id="qinfo" hidden></p>
     <div class="scroll">
       <table class="stack">
-        <thead><tr><th class="num">#</th><th>领取地址</th><th>用户名</th><th class="num">S1 积分</th><th class="num">排名</th><th class="num" id="thAmt">已领取</th><th class="num">次数</th><th>最近领取（北京时间）</th><th class="num">到账/积分</th></tr></thead>
+        <thead><tr><th class="num">#</th><th>领取地址</th><th>用户名</th><th class="num" data-k="pts"><button class="sk">S1 积分</button></th><th class="num" data-k="rank"><button class="sk">排名</button></th><th class="num" data-k="amt"><button class="sk">已领取</button></th><th class="num" data-k="n"><button class="sk">次数</button></th><th data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
         <tbody id="tb"></tbody>
       </table>
     </div>
@@ -238,7 +270,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 const $ = id => document.getElementById(id);
 const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const SEL = {symbol: '0x95d89b41', name: '0x06fdde03', decimals: '0x313ce567', balanceOf: '0x70a08231'};
-const CONF = 5, MINC = 20, MAXC = 50000;
+const CONF = 5, MINC = 20, MAXC = 50000, OVERLAP = 200, TITLE = document.title;
 const DEF = {
   distributor: '0xe663b1071841c6997b9A4Ecaeb6BF16df0a22E44',
   refTx: '0x00bc6f8b0f5ded1b9b859abbfe8feb717dc480462a5c5b3682f7ba7fc56b6c9b',
@@ -283,13 +315,23 @@ function units(v, dec, dp = 2) {
 const toNum = (v, dec) => Number(v) / 10 ** dec;
 const pctOf = (a, b) => b > 0n ? Number(a * 1000000n / b) / 10000 : 0;
 const cn = x => { const a = Math.abs(x); return a >= 1e8 ? nf2.format(+(x / 1e8).toFixed(2)) + ' 亿' : a >= 1e4 ? nf2.format(+(x / 1e4).toFixed(a >= 1e6 ? 0 : 1)) + ' 万' : nf2.format(x); };
+const cn2 = x => { const a = Math.abs(x); return a >= 1e8 ? nf2.format(+(x / 1e8).toFixed(2)) + ' 亿' : a >= 1e4 ? nf2.format(+(x / 1e4).toFixed(2)) + ' 万' : nf2.format(x); };
 const TF = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
 const tp = sec => { const p = {}; for (const x of TF.formatToParts(new Date(sec * 1000))) p[x.type] = x.value; return p; };
 const bj = sec => { if (!sec) return '—'; const p = tp(sec); return `${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`; };
 const bjFull = sec => { if (!sec) return '—'; const p = tp(sec); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`; };
 const bjHM = (sec, d) => { const p = tp(sec); return (d ? `${p.month}-${p.day} ` : '') + `${p.hour}:${p.minute}`; };
 const bjToSec = v => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 8, +m[5]) / 1000 : null; };
+const rel = sec => { if (!sec) return ''; const d = Math.round(Date.now() / 1000 - sec); return d < 60 ? '刚刚' : d < 3600 ? `${Math.floor(d / 60)} 分钟前` : d < 86400 ? `${Math.floor(d / 3600)} 小时 ${Math.floor(d % 3600 / 60)} 分钟前` : `${Math.floor(d / 86400)} 天前`; };
 const scan$ = (a, b) => `https://bscscan.com/${a}/${b}`;
+const mk = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+async function copyText(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch {}
+  const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
 
 /* ---------- 本地存储 ---------- */
 const ls = {
@@ -476,6 +518,15 @@ function useState(s) {
   seenI = new Set(s.inn.map(t => t[1] + ':' + t[2]));
 }
 function persist() { if (st) { st.anchors = ANCH; idb.set(st.key, st); } }
+// 记录按（区块, logIndex）保持有序：增量同步会回看已扫过的区块，补到的旧记录要插回原位
+const before = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[2] < b[2]);
+function put(arr, row) {
+  const n = arr.length;
+  if (!n || !before(row, arr[n - 1])) { arr.push(row); return; }
+  let lo = 0, hi = n;
+  while (lo < hi) { const m = (lo + hi) >> 1; before(arr[m], row) ? lo = m + 1 : hi = m; }
+  arr.splice(lo, 0, row);
+}
 function ingest(o, i) {
   const D = new Set(st.dists);
   for (const l of o) {
@@ -483,14 +534,14 @@ function ingest(o, i) {
     const to = tAddr(l.topics[2]), k = l.transactionHash.toLowerCase() + ':' + parseInt(l.logIndex, 16);
     if (D.has(to) || seenO.has(k)) continue;
     seenO.add(k);
-    st.out.push([parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), to, l.data, l.blockTimestamp ? parseInt(l.blockTimestamp, 16) : 0, tAddr(l.topics[1])]);
+    put(st.out, [parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), to, l.data, l.blockTimestamp ? parseInt(l.blockTimestamp, 16) : 0, tAddr(l.topics[1])]);
   }
   for (const l of i) {
     if (l.removed) continue;
     const fr = tAddr(l.topics[1]), k = l.transactionHash.toLowerCase() + ':' + parseInt(l.logIndex, 16);
     if (D.has(fr) || seenI.has(k)) continue;
     seenI.add(k);
-    st.inn.push([parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), fr, l.data]);
+    put(st.inn, [parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), fr, l.data]);
   }
 }
 async function probeLogs() {
@@ -522,7 +573,7 @@ async function scan(from, to) {
         if (size >= ep.chunk && o.length + i.length < 3000) ep.chunk = Math.max(MINC, Math.min(MAXC, ep.bad - 1, Math.ceil(ep.chunk * 1.5)));
         done.set(r[0], [r[1], o, i]);
         while (done.has(committed + 1)) { const [b, oo, ii] = done.get(committed + 1); done.delete(committed + 1); ingest(oo, ii); committed = b; }
-        st.scannedTo = committed;
+        if (st.scannedTo == null || committed > st.scannedTo) st.scannedTo = committed;
         const f2 = (committed - from + 1) / total; prog(f2);
         status(`扫描区块 ${fmtInt(from)} → ${fmtInt(to)}：${(f2 * 100).toFixed(1)}%，已找到 ${fmtInt(st.out.length)} 笔发放`);
         if (performance.now() - saved > 2500) { saved = performance.now(); persist(); renderSoon(); }
@@ -583,10 +634,11 @@ async function sync() {
     }
     if (st.balance == null) { try { st.balance = (await balanceOf(D, 'latest')).toString(); st.balExact = false; } catch {} }
     render();
-    const from = st.scannedTo == null ? st.start : st.scannedTo + 1;
+    // 增量同步时回看最后 OVERLAP 个区块：公共节点背后常有落后几块的机器，可能漏掉最新区块里的日志；已有记录按交易和 logIndex 去重
+    const from = st.scannedTo == null ? st.start : Math.max(st.start, st.scannedTo + 1 - OVERLAP);
     if (from <= target) {
       if (st.ref && from <= st.ref.block) await probeLogs();
-      log(`扫描区块 ${fmtInt(from)} → ${fmtInt(target)}（${fmtInt(target - from + 1)} 块）`);
+      log(`扫描区块 ${fmtInt(from)} → ${fmtInt(target)}（${fmtInt(target - from + 1)} 块${st.scannedTo != null && from <= st.scannedTo ? `，含回看已扫过的 ${fmtInt(st.scannedTo - from + 1)} 块` : ''}）`);
       await scan(from, target);
     }
     if (st.scannedTo != null) {
@@ -598,50 +650,65 @@ async function sync() {
     status(stopReq ? `已停止，数据同步到区块 ${fmtInt(st.scannedTo)}` : `已同步到区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）`, stopReq ? '' : 'ok');
   } catch (e) {
     console.error(e); status('同步失败：' + e.message, 'bad'); log('同步失败：' + e.message);
+    if (/RPC|节点|eth_getLogs/.test(e.message)) $('settings').open = true;
   } finally { busy = false; setBusy(false); render(); schedule(); }
 }
 function setBusy(b) {
   $('btnSync').disabled = b; $('btnSync').textContent = b ? '同步中…' : '同步链上数据';
   $('btnStop').disabled = !b; $('btnSave').disabled = b; $('btnReset').disabled = b;
 }
-function schedule() { clearTimeout(timer); if ($('f_autoRefresh').checked) timer = setTimeout(sync, 60000); }
+// 自动刷新：页面在后台时不刷新，切回来再补一次，省公共节点的额度
+let pend = false;
+function schedule() { clearTimeout(timer); pend = false; if ($('f_autoRefresh').checked) timer = setTimeout(() => { if (document.hidden) pend = true; else sync(); }, 60000); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pend) { pend = false; sync(); } });
 
 /* ---------- 汇总与渲染 ---------- */
 let AGG = new Map(), SUM = null, rq = 0;
 const renderSoon = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; render(); }); };
+const WINS = [[600, '近 10 分钟'], [3600, '近 1 小时'], [86400, '近 24 小时']];
 function compute() {
-  const ex = excluded(), agg = new Map(), txs = new Set();
+  const ex = excluded(), agg = new Map(), txs = new Set(), hrs = new Map();
+  const now = st.scannedTo != null ? tsOf(st.scannedTo) : 0, W = WINS.map(([s, label]) => ({s, label, v: 0n, a: 0}));
   let dist = 0n, exo = 0n, outAll = 0n, n = 0, tin = 0n;
   for (const t of st.out) {
     const v = big(t[4]); outAll += v;
     if (ex.has(t[3])) { exo += v; continue; }
+    const ts = t[5] || tsOf(t[0]);
     dist += v; n++; txs.add(t[1]);
     let r = agg.get(t[3]);
+    const fresh = !r;
     if (!r) agg.set(t[3], r = {addr: t[3], total: 0n, n: 0, last: 0, tx: '', ts: 0, items: []});
     r.total += v; r.n++; r.last = t[0]; r.tx = t[1]; r.ts = t[5]; r.items.push(t);
+    for (const w of W) if (ts > now - w.s) { w.v += v; if (fresh) w.a++; }
+    const hk = Math.floor((ts + 28800) / 3600);   // 北京时间的整点
+    let h = hrs.get(hk); if (!h) hrs.set(hk, h = {k: hk, v: 0n, a: 0});
+    h.v += v; if (fresh) h.a++;
   }
   for (const t of st.inn) tin += big(t[4]);
   const bal = st.balance != null ? BigInt(st.balance) : null;
   AGG = agg;
-  SUM = {dist, exo, outAll, n, txs: txs.size, tin, bal, funded: bal != null ? outAll + bal : null, last: st.out.length ? st.out[st.out.length - 1] : null};
+  // 只给扫描范围完整覆盖的时间窗算近期动态
+  const t0 = st.start != null ? tsOf(st.start) : now;
+  SUM = {dist, exo, outAll, n, txs: txs.size, tin, bal, funded: bal != null ? outAll + bal : null, last: st.out.length ? st.out[st.out.length - 1] : null, now, W: now ? W.filter(w => now - t0 >= w.s) : [], hrs};
 }
 const lastTs = r => r.ts || tsOf(r.last);
+const progPct = () => SUM && SUM.funded != null && SUM.funded > 0n ? pctOf(SUM.dist, SUM.funded) : null;
 function blank() {
   for (const id of ['pct', 'hDist', 'hBase', 'sDist', 'sBal', 'sAddr', 'sTx', 'sXfer', 'sLast']) $(id).textContent = '—';
-  $('sLastB').textContent = ''; $('hBar').style.width = '0'; $('recon').textContent = ''; $('refInfo').textContent = '';
+  for (const id of ['sLastB', 'sLastR', 'recon', 'refInfo', 'pulse']) $(id).textContent = '';
+  $('hBar').style.width = '0'; document.title = TITLE; $('btnCopy').disabled = true;
   $('meta').textContent = '发放地址与代币信息同步后显示'; $('hS1').textContent = '占 S1 空投总额的比例同步后显示';
 }
 function render() {
   if (st && st.meta) compute(); else { AGG = new Map(); SUM = null; }
   renderPtsSum();
-  if (!st || !st.meta) { blank(); renderTable(); drawChart(); return; }
-  const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg();
+  if (!st || !st.meta) { blank(); renderTable(); drawChart(); renderHours(); return; }
+  const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg(), p = progPct();
   $('meta').innerHTML = `发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')} · 代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span>`;
   $('hDist').textContent = `${units(S.dist, dec)} ${sym}`;
-  if (S.funded != null && S.funded > 0n) {
-    const p = pctOf(S.dist, S.funded);
-    $('pct').textContent = p.toFixed(2); $('hBase').textContent = `${units(S.funded, dec)} ${sym}`; $('hBar').style.width = Math.min(100, p) + '%';
-  } else { $('pct').textContent = '—'; $('hBase').textContent = '—'; $('hBar').style.width = '0'; }
+  if (p != null) { $('pct').textContent = p.toFixed(2); $('hBase').textContent = `${units(S.funded, dec)} ${sym}`; $('hBar').style.width = Math.min(100, p) + '%'; }
+  else { $('pct').textContent = '—'; $('hBase').textContent = '—'; $('hBar').style.width = '0'; }
+  document.title = p != null ? `${p.toFixed(2)}% · ${TITLE}` : TITLE;
   const s1 = num(c.s1Total);
   if (s1 > 0) {
     const s1raw = BigInt(Math.round(s1)) * 10n ** BigInt(dec);
@@ -652,11 +719,29 @@ function render() {
   $('sAddr').textContent = fmtInt(AGG.size);
   $('sTx').textContent = fmtInt(S.txs);
   $('sXfer').textContent = fmtInt(S.n);
-  if (S.last) { const ts = S.last[5] || tsOf(S.last[0]); $('sLast').innerHTML = `<a href="${scan$('tx', S.last[1])}" target="_blank" rel="noopener">${bj(ts)}</a>`; $('sLastB').textContent = `区块 ${fmtInt(S.last[0])}`; }
+  if (S.last) { $('sLast').innerHTML = `<a href="${scan$('tx', S.last[1])}" target="_blank" rel="noopener">${bj(S.last[5] || tsOf(S.last[0]))}</a>`; $('sLastB').textContent = `区块 ${fmtInt(S.last[0])}`; }
   else { $('sLast').textContent = '—'; $('sLastB').textContent = ''; }
+  tick();
+  $('pulse').innerHTML = S.W.length ? S.W.map((w, i) => `<span>${w.label}${w.v ? `发放 <b>${units(w.v, dec)}</b> ${esc(sym)}，新增 <b>${fmtInt(w.a)}</b> 个领取地址` : '没有发放'}${i < S.W.length - 1 ? '<i class="sep">；</i>' : ''}</span>`).join('') + `<span>（按最新区块时间 ${bj(S.now)} 往前算）</span>` : '';
+  $('btnCopy').disabled = st.scannedTo == null;
   renderRecon(dec, sym);
   if (st.ref) $('refInfo').innerHTML = `参考交易在区块 ${fmtInt(st.ref.block)}，含 ${st.ref.n} 笔 ${esc(sym)} 转出，合计 ${units(BigInt(st.ref.sum), dec)}，收款地址 ${st.ref.to} 个。代币合约 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener" class="mono">${st.token}</a>，扫描起点区块 ${fmtInt(st.start)}。`;
-  drawChart(); renderTable();
+  drawChart(); renderTable(); renderHours();
+}
+// 「多久之前」按本机时钟算，每 15 秒刷新一次
+function tick() { const l = SUM && SUM.last; $('sLastR').textContent = l ? rel(l[5] || tsOf(l[0])) : ''; }
+setInterval(tick, 15000);
+function renderHours() {
+  const tb = $('hb');
+  if (!$('hourly').open) return;
+  if (!SUM || !SUM.hrs.size) { tb.innerHTML = `<tr><td colspan="4" class="empty">${SUM ? '扫描范围内还没有发放记录。' : '同步后显示。'}</td></tr>`; return; }
+  const dec = st.meta.decimals, ks = [...SUM.hrs.keys()], k0 = Math.min(...ks), k1 = Math.max(Math.max(...ks), Math.floor((SUM.now + 28800) / 3600));
+  const rows = []; let cum = 0n;
+  for (let k = k0; k <= k1; k++) { const h = SUM.hrs.get(k) || {v: 0n, a: 0}; cum += h.v; rows.push({k, v: h.v, a: h.a, cum}); }
+  tb.innerHTML = rows.reverse().slice(0, 240).map(h => {
+    const s = h.k * 3600 - 28800, live = SUM.now >= s && SUM.now < s + 3600;
+    return `<tr><td>${bjHM(s, true)}–${live ? bjHM(SUM.now) + '（进行中）' : bjHM(s + 3600)}</td><td class="num">${h.v ? units(h.v, dec) : '<span class="muted">0</span>'}</td><td class="num">${fmtInt(h.a)}</td><td class="num">${units(h.cum, dec)}</td></tr>`;
+  }).join('');
 }
 function renderRecon(dec, sym) {
   const el = $('recon'), S = SUM, u = v => units(v, dec);
@@ -673,14 +758,24 @@ function renderRecon(dec, sym) {
   el.textContent = msg.trim(); el.className = 'recon ' + k;
 }
 
+let CH = null, hov = null;
 function drawChart() {
   const s = $('chart'), W = s.clientWidth, H = s.clientHeight;
   if (!W || !H) return;
+  CH = null;
+  // 每个区块一个点：[时间, 截至该区块的累计, 区块号, 该区块发放量, 该区块转账笔数]
   const pts = [], ex = excluded();
-  if (st && st.meta) { let cum = 0n; for (const t of st.out) { if (ex.has(t[3])) continue; cum += big(t[4]); pts.push([t[5] || tsOf(t[0]), cum]); } }
-  if (!pts.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">${st && st.scannedTo != null ? '扫描范围内还没有发放记录' : '同步后显示累计发放曲线'}</text>`; return; }
-  const dec = st.meta.decimals, last = pts[pts.length - 1][1];
-  const yMax = SUM && SUM.funded > 0n && SUM.funded >= last ? SUM.funded : last;
+  if (st && st.meta) {
+    let cum = 0n;
+    for (const t of st.out) {
+      if (ex.has(t[3])) continue;
+      const v = big(t[4]), q = pts[pts.length - 1]; cum += v;
+      if (q && q[2] === t[0]) { q[1] = cum; q[3] += v; q[4]++; } else pts.push([t[5] || tsOf(t[0]), cum, t[0], v, 1]);
+    }
+  }
+  if (!pts.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">${st && st.scannedTo != null ? '扫描范围内还没有发放记录' : '同步后显示累计发放曲线'}</text>`; s.setAttribute('aria-label', '累计发放曲线'); hideHover(); return; }
+  const {decimals: dec, symbol: sym} = st.meta, last = pts[pts.length - 1][1], funded = SUM && SUM.funded > 0n ? SUM.funded : null;
+  const yMax = funded && funded >= last ? funded : last;
   const t0 = pts[0][0], t1 = Math.max(tsOf(st.scannedTo) || 0, pts[pts.length - 1][0], t0 + 60);
   const L = 56, R = 16, T = 30, B = 28, w = W - L - R, h = H - T - B, narrow = W < 420;
   const X = ts => L + (ts - t0) / (t1 - t0) * w, Y = v => T + h - Number(v * 100000n / (yMax || 1n)) / 100000 * h;
@@ -689,12 +784,42 @@ function drawChart() {
   const line = `M${X(t0).toFixed(1)},${Y(0n).toFixed(1)}` + P.map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join('') + `L${X(t1).toFixed(1)},${P[P.length - 1][1].toFixed(1)}`;
   const area = line + `L${X(t1).toFixed(1)},${Y(0n).toFixed(1)}Z`;
   const yt = [0, 0.5, 1].map(f => { const y = T + h - f * h; return `<line class="grid" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${cn(toNum(yMax, dec) * f)}</text>`; }).join('');
-  const span = t1 - t0, nt = narrow ? 2 : 4;
-  const xt = Array.from({length: nt + 1}, (_, i) => t0 + span * i / nt).map((ts, i) => `<text x="${X(ts)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === nt ? 'end' : 'middle'}">${bjHM(ts, span > 86400)}</text>`).join('');
-  const cap = SUM && SUM.funded > 0n && yMax === SUM.funded ? `<line class="cap" x1="${L}" x2="${W - R}" y1="${T}" y2="${T}"/>` : '';
-  const [lx, ly] = P[P.length - 1];
-  s.innerHTML = `<text class="ttl" x="${L}" y="16">累计发放（北京时间）</text>${yt}${cap}<path class="area" d="${area}"/><path class="line" d="${line}"/><circle class="dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5"/>${xt}`;
+  // 时间刻度取整点、半点这类整齐间隔（北京时间）
+  const span = t1 - t0, step = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800].find(x => span / x <= (narrow ? 3 : 6)) || Math.ceil(span / 6 / 86400) * 86400, ticks = [];
+  for (let ts = Math.ceil((t0 + 28800) / step) * step - 28800; ts <= t1; ts += step) ticks.push(ts);
+  const xt = ticks.map(ts => { const x = X(ts), q = tp(ts), lab = step >= 86400 || (q.hour === '00' && q.minute === '00') ? `${q.month}-${q.day}` : `${q.hour}:${q.minute}`; return `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="${x < L + 24 ? 'start' : x > W - R - 24 ? 'end' : 'middle'}">${lab}</text>`; }).join('');
+  // 参考线：地址总额（已发放 + 剩余），线尾标名称和数值
+  const cap = funded && yMax === funded ? `<line class="cap" x1="${L}" x2="${W - R}" y1="${T}" y2="${T}"/><text x="${W - R}" y="${T - 7}" text-anchor="end">地址总额 ${cn(toNum(funded, dec))}</text>` : '';
+  const [lx, ly] = P[P.length - 1], ey = ly - T < 34 ? ly + 22 : ly - 12;
+  s.innerHTML = `<text class="ttl" x="${L}" y="16">累计发放（北京时间）</text>${yt}${cap}<path class="area" d="${area}"/><path class="line" d="${line}"/><circle class="dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5"/><text class="lab" x="${(lx - 10).toFixed(1)}" y="${ey.toFixed(1)}" text-anchor="end">${cn2(toNum(last, dec))}</text>${xt}<g id="hov"></g>`;
+  s.setAttribute('aria-label', `累计发放曲线：截至北京时间 ${bjFull(t1)}，累计发放 ${units(last, dec)} ${sym}。可用左右方向键查看各时间点的数值。`);
+  CH = {pts, X, Y, L, R, T, B, W, H, t0, t1, dec, sym, funded};
+  if (hov != null) showHover(Math.min(hov, pts.length - 1));
 }
+// 悬停读数：竖线吸附到最近的发放区块，提示框先给数值、再给说明
+function nearest(ts) {
+  const p = CH.pts; let lo = 0, hi = p.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; p[m][0] < ts ? lo = m + 1 : hi = m; }
+  return lo > 0 && ts - p[lo - 1][0] <= p[lo][0] - ts ? lo - 1 : lo;
+}
+function showHover(i) {
+  const g = $('chart').querySelector('#hov');
+  if (!CH || !g) return;
+  hov = i;
+  const [ts, cum, blk, v, n] = CH.pts[i], x = CH.X(ts).toFixed(1), y = CH.Y(cum).toFixed(1), tip = $('tip');
+  g.innerHTML = `<line class="hair" x1="${x}" x2="${x}" y1="${CH.T}" y2="${CH.H - CH.B}"/><circle class="hdot" cx="${x}" cy="${y}" r="4.5"/>`;
+  tip.replaceChildren(
+    mk('b', `${units(cum, CH.dec)} ${CH.sym}`),
+    mk('span', `累计发放${CH.funded ? `，占地址总额 ${pctOf(cum, CH.funded).toFixed(2)}%` : ''}`),
+    mk('span', `北京时间 ${bjFull(ts)}`),
+    mk('span', `区块 ${fmtInt(blk)} 发放 ${units(v, CH.dec)}（${n} 笔）`));
+  tip.hidden = false;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let left = +x + 14; if (left + tw > CH.W) left = +x - 14 - tw;
+  const top = Math.max(0, Math.min(CH.H - th, +y - th / 2));
+  tip.style.transform = `translate(${Math.max(0, left)}px,${top}px)`;
+}
+function hideHover() { hov = null; const g = $('chart').querySelector('#hov'); if (g) g.innerHTML = ''; $('tip').hidden = true; }
 
 /* ---------- 积分名单 ---------- */
 let PTS = new Map(), PSRC = [];
@@ -779,11 +904,15 @@ function importText(text, label) {
 }
 function renderPtsSum() {
   $('ptsSum').textContent = PTS.size ? `本机已载入 ${fmtInt(PTS.size)} 条积分记录。来源：${PSRC.map(s => `${s.label}（${fmtInt(s.n)} 条，${bjFull(Math.round(s.at / 1000))}）`).join('；') || '未知'}` : '本机还没有积分数据。';
-  const cov = $('cover');
+  const cov = $('cover'), hp = $('hPts');
+  hp.hidden = true;
   if (!PTS.size) { cov.textContent = '尚未载入 S1 积分名单，用户名和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。'; return; }
+  if (!st || !st.meta) { cov.textContent = `已载入积分名单 ${fmtInt(PTS.size)} 人，同步链上数据后按地址匹配。`; return; }
   let inter = 0, all = 0, got = 0;
   for (const p of PTS.values()) { const v = p.points || 0; all += v; if (AGG.has(p.addr)) { inter++; got += v; } }
-  cov.textContent = `积分名单 ${fmtInt(PTS.size)} 人，其中 ${fmtInt(inter)} 人已收到发放（${(inter / PTS.size * 100).toFixed(2)}%${all > 0 ? `，按积分计 ${(got / all * 100).toFixed(2)}%` : ''}）；${fmtInt(AGG.size)} 个领取地址中有 ${fmtInt(inter)} 个能对上积分。`;
+  hp.hidden = false;
+  hp.textContent = `S1 积分名单 ${fmtInt(PTS.size)} 人中 ${fmtInt(inter)} 人已收到这个地址的发放（${(inter / PTS.size * 100).toFixed(2)}%${all > 0 ? `，按积分计 ${(got / all * 100).toFixed(2)}%` : ''}）。`;
+  cov.textContent = `${fmtInt(AGG.size)} 个领取地址中有 ${fmtInt(inter)} 个对上了积分名单${AGG.size ? `（${(inter / AGG.size * 100).toFixed(2)}%）` : ''}，用户名和积分按地址匹配。名单里还有 ${fmtInt(PTS.size - inter)} 人没收到，可切到「名单中未领取」查看。`;
 }
 
 /* ---------- Predict API ---------- */
@@ -802,8 +931,9 @@ async function fetchApi() {
   if (!/^https?:\/\//i.test(c.apiBase)) { say('apiStatus', 'API 地址要以 http(s):// 开头', 'bad'); return; }
   say('apiStatus', c.apiKey ? '正在拉取…' : '没有填 API Key，主网接口多半会拒绝。正在尝试…');
   apiStop = false; $('btnApi').disabled = true; $('btnApiStop').disabled = false;
-  let cursor = null, page = 0, got = 0, first = '100';
+  let cursor = null, page = 0, got = 0, first = '100', retry = 0;
   const seen = new Set(), label = `API ${c.apiPath}${c.apiParams ? '?' + c.apiParams : ''}`;
+  const wait = async (ms, why) => { say('apiStatus', `已拉取 ${page} 页，${fmtInt(got)} 条记录；${why}，${Math.round(ms / 1000)} 秒后重试（第 ${retry} 次）…`); log(`积分接口：${why}，${Math.round(ms / 1000)} 秒后重试`); for (let t = 0; t < ms && !apiStop; t += 250) await sleep(250); };
   try {
     while (!apiStop) {
       const u = new URL(c.apiBase.replace(/\/+$/, '') + '/' + c.apiPath.replace(/^\/+/, ''));
@@ -813,7 +943,18 @@ async function fetchApi() {
       const url = c.apiProxy ? (c.apiProxy.includes('{url}') ? c.apiProxy.replace('{url}', encodeURIComponent(u.toString())) : c.apiProxy + u) : u.toString();
       let r;
       try { r = await fetch(url, {headers: c.apiKey ? {'x-api-key': c.apiKey} : {}}); }
-      catch { throw new Error('请求被浏览器拦截或网络不通（多半是跨域 CORS 限制）。可以在「跨域代理」里填你自己的代理，或改用右边的文件导入。'); }
+      catch {
+        // 第一页就失败多半是跨域被拦；中途失败多半是网络抖动，重试几次
+        if (page && ++retry <= 4) { await wait(1500 * 2 ** retry, '网络出错'); continue; }
+        throw new Error('请求被浏览器拦截或网络不通（多半是跨域 CORS 限制）。可以在「跨域代理」里填你自己的代理，或改用右边的文件导入。');
+      }
+      if (r.status === 429 || r.status >= 500) {
+        if (++retry > 6) throw new Error(`HTTP ${r.status}，重试 6 次仍失败`);
+        const ra = parseFloat(r.headers.get('retry-after'));
+        await wait(ra > 0 ? Math.min(60, ra) * 1000 : Math.min(30000, 1000 * 2 ** retry), r.status === 429 ? '接口限流（HTTP 429）' : `接口出错（HTTP ${r.status}）`);
+        continue;
+      }
+      retry = 0;
       const text = await r.text();
       if ((r.status === 400 || r.status === 422) && first && !page) { first = ''; log('接口不接受 first=100，改用默认分页大小'); continue; }
       if (!r.ok) throw new Error(`HTTP ${r.status}：${text.slice(0, 160)}`);
@@ -837,35 +978,65 @@ async function fetchApi() {
 }
 
 /* ---------- 领取地址表 ---------- */
-let view = 'got', sortK = 'amt', sortD = -1, page = 0, Q = '';
+let view = 'got', sortK = 'amt', sortD = -1, page = 0, Q = '', QA = null;
 const PS = 50, opened = new Set();
 const ratio = r => r.n && r.p && r.p.points > 0 && st && st.meta ? toNum(r.total, st.meta.decimals) / r.p.points : null;
 const fmtRatio = x => x == null ? '—' : x >= 100 ? x.toFixed(1) : x >= 1 ? x.toFixed(3) : x.toPrecision(3);
+const blankRow = (addr, p) => ({addr, total: 0n, n: 0, last: 0, tx: '', ts: 0, items: [], p});
+// 搜索框里只有地址（可多个，任意分隔）时按地址逐个查询，没领取的也列出来
+function setQ(v) {
+  Q = v.trim(); QA = null;
+  const m = Q.match(/0x[0-9a-fA-F]{40}/g);
+  if (m && !Q.replace(/0x[0-9a-fA-F]{40}/g, '').replace(/[\s,;，；、|]+/g, '')) QA = [...new Set(m.map(a => a.toLowerCase()))];
+}
 function rowsAll() {
-  let rows = view === 'got'
-    ? [...AGG.values()].map(r => ({...r, p: PTS.get(r.addr)}))
-    : [...PTS.values()].filter(p => !AGG.has(p.addr)).map(p => ({addr: p.addr, total: 0n, n: 0, last: 0, tx: '', ts: 0, items: [], p}));
-  if (Q) { const q = Q.toLowerCase(); rows = rows.filter(r => r.addr.includes(q) || (r.p && r.p.name || '').toLowerCase().includes(q)); }
+  let rows;
+  if (QA) rows = QA.map(a => { const r = AGG.get(a); return r ? {...r, p: PTS.get(a)} : blankRow(a, PTS.get(a)); });
+  else {
+    rows = view === 'got' ? [...AGG.values()].map(r => ({...r, p: PTS.get(r.addr)})) : [...PTS.values()].filter(p => !AGG.has(p.addr)).map(p => blankRow(p.addr, p));
+    if (Q) { const q = Q.toLowerCase(); rows = rows.filter(r => r.addr.includes(q) || (r.p && r.p.name || '').toLowerCase().includes(q)); }
+  }
   const key = {amt: r => r.total, pts: r => r.p?.points ?? -1, rank: r => r.p?.rank ?? Infinity, last: r => r.last, n: r => r.n, ratio: r => ratio(r) ?? -1}[sortK];
   rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortD || (a.addr < b.addr ? -1 : 1); });
   return rows;
 }
 function emptyMsg() {
   if (view === 'miss' && !PTS.size) return '先在下方「S1 积分与用户名」里拉取或导入名单，才能看到谁还没领取。';
-  if (Q) return isAddr(Q) ? `没找到这个地址。${view === 'got' ? '如果刚领取，等几秒后点「同步链上数据」。' : ''}` : '没有匹配的地址或用户名。';
+  if (Q) return '没有匹配的地址或用户名。查完整地址时请粘贴 0x 开头的 42 位地址。';
   if (!st || !st.meta) return busy ? '正在同步链上数据…' : '还没有链上数据，点上方「同步链上数据」。';
   return view === 'got' ? '扫描范围内还没有领取记录。' : '名单里的人都已经收到发放了。';
+}
+function renderQinfo(rows, dec, sym) {
+  const el = $('qinfo');
+  el.hidden = !QA;
+  if (!QA) return;
+  const got = rows.filter(r => r.n), sum = got.reduce((s, r) => s + r.total, 0n), inPts = rows.filter(r => r.p).length;
+  el.textContent = `查询 ${fmtInt(QA.length)} 个地址：${fmtInt(got.length)} 个已领取${got.length ? `，合计 ${units(sum, dec)} ${sym}` : ''}；${fmtInt(QA.length - got.length)} 个未领取${PTS.size ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。` +
+    (st && st.scannedTo != null ? `链上数据截至区块 ${fmtInt(st.scannedTo)}（北京时间 ${bj(tsOf(st.scannedTo))}），刚领取的等几秒后点「同步链上数据」。` : '还没有链上数据，点上方「同步链上数据」。');
+}
+const HEADS = {pts: 'S1 积分', rank: '排名', amt: '已领取', n: '次数', last: '最近领取（北京时间）', ratio: '到账/积分'};
+function renderHead(sym) {
+  for (const th of document.querySelectorAll('th[data-k]')) {
+    const k = th.dataset.k, on = k === sortK;
+    th.firstElementChild.textContent = (k === 'amt' ? `已领取 ${sym}` : HEADS[k]) + (on ? (sortD < 0 ? ' ↓' : ' ↑') : '');
+    if (on) th.setAttribute('aria-sort', sortD < 0 ? 'descending' : 'ascending'); else th.removeAttribute('aria-sort');
+  }
+}
+function setSort(k, d) {
+  sortK = k; sortD = d ?? (k === 'rank' ? 1 : -1); page = 0;
+  $('sort').value = k; $('dir').textContent = sortD < 0 ? '↓ 降序' : '↑ 升序';
+  renderTable();
 }
 function renderTable() {
   const rows = rowsAll(), pages = Math.max(1, Math.ceil(rows.length / PS));
   page = Math.min(page, pages - 1);
   const dec = st?.meta?.decimals ?? 18, sym = st?.meta?.symbol || 'PREDICT';
-  $('thAmt').textContent = `已领取 ${sym}`;
+  renderHead(sym); renderQinfo(rows, dec, sym);
   $('tb').innerHTML = rows.slice(page * PS, page * PS + PS).map((r, i) => {
     const p = r.p, open = opened.has(r.addr);
     const main = `<tr>
 <td class="num" data-l="#">${page * PS + i + 1}</td>
-<td data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}">${shortA(r.addr)}</a></td>
+<td data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}">${shortA(r.addr)}</a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button></td>
 <td class="nm" data-l="用户名">${p && p.name ? esc(p.name) : '<span class="muted">—</span>'}</td>
 <td class="num" data-l="S1 积分">${p && p.points != null ? nf2.format(p.points) : '—'}</td>
 <td class="num" data-l="排名">${p && p.rank != null ? fmtInt(p.rank) : '—'}</td>
@@ -886,26 +1057,79 @@ function exportCSV() {
     .concat(rows.map(r => [r.addr, safe(r.p?.name || ''), r.p?.points ?? '', r.p?.rank ?? '', r.n ? units(r.total, dec, 6).replace(/,/g, '') : '0', r.n, r.n ? bjFull(lastTs(r)) : '', r.tx].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}));
-  a.download = `predict-airdrop-${view === 'got' ? 'claimed' : 'unclaimed'}.csv`;
+  a.download = `predict-airdrop-${QA ? 'lookup' : view === 'got' ? 'claimed' : 'unclaimed'}.csv`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
+function summaryText() {
+  const {decimals: dec, symbol: sym} = st.meta, S = SUM, u = v => units(v, dec), p = progPct(), s1 = num(cfg().s1Total);
+  const L = [`${sym} S1 空投发放进度（截至北京时间 ${bjFull(tsOf(st.scannedTo))}，BSC 区块 ${fmtInt(st.scannedTo)}）`, `发放地址：${st.dists.join('、')}`];
+  L.push(`已发放 ${u(S.dist)} 枚` + (p != null ? `，占地址总额 ${u(S.funded)} 枚的 ${p.toFixed(2)}%` : ''));
+  if (S.bal != null) L.push(`地址剩余 ${u(S.bal)} 枚`);
+  L.push(`领取地址 ${fmtInt(AGG.size)} 个，批量发放交易 ${fmtInt(S.txs)} 笔，代币转账 ${fmtInt(S.n)} 笔`);
+  if (s1 > 0) L.push(`占 S1 空投总额 ${cn(s1)}枚的 ${pctOf(S.dist, BigInt(Math.round(s1)) * 10n ** BigInt(dec)).toFixed(2)}%`);
+  const h = S.W.find(w => w.s === 3600);
+  if (h) L.push(h.v ? `近 1 小时发放 ${u(h.v)} 枚，新增领取地址 ${fmtInt(h.a)} 个` : '近 1 小时没有发放');
+  if (!$('hPts').hidden) L.push($('hPts').textContent);
+  L.push('数据来自 BSC 链上 Transfer 事件，非官方统计。');
+  return L.join('\n');
+}
+function flash(btn, text) { const old = btn.dataset.t || (btn.dataset.t = btn.textContent); btn.textContent = text; clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = old; }, 1400); }
 
 /* ---------- 事件 ---------- */
 $('btnSync').onclick = () => sync();
 $('btnStop').onclick = () => { stopReq = true; status('正在停止…'); };
 $('f_autoRefresh').onchange = () => { saveSettings(); schedule(); };
+$('btnCopy').onclick = async () => { if (!st || !st.meta || st.scannedTo == null) return; flash($('btnCopy'), await copyText(summaryText()) ? '已复制 ✓' : '复制失败，浏览器不允许'); };
 $('btnSave').onclick = () => { saveSettings(); sync(); };
 $('btnReset').onclick = async () => { if (busy) return; if (st) await idb.del(st.key); st = null; AGG = new Map(); SUM = null; ls.set(RK, {}); render(); sync(); };
 $('f_exclude').onchange = () => { saveSettings(); render(); };
 $('f_s1Total').onchange = () => { saveSettings(); render(); };
-$('q').oninput = e => { Q = e.target.value.trim(); page = 0; renderTable(); };
+// 搜索内容写进网址 #q=…，收藏或转发链接就能直接查这些地址
+const qFromUrl = () => { const m = /(?:^#|&)q=([^&]*)/.exec(location.hash); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch { return m[1]; } };
+function applyQ(v, fromUrl) {
+  setQ(v); page = 0; renderTable();
+  if (fromUrl) return;
+  try { history.replaceState(null, '', Q ? '#q=' + (QA ? QA.join(',') : encodeURIComponent(Q)) : location.pathname + location.search); } catch {}
+}
+$('q').oninput = e => applyQ(e.target.value);
+window.addEventListener('hashchange', () => { const v = qFromUrl(); $('q').value = v; applyQ(v, true); });
 $('vGot').onclick = () => { view = 'got'; page = 0; $('vGot').classList.add('on'); $('vMiss').classList.remove('on'); renderTable(); };
-$('vMiss').onclick = () => { view = 'miss'; page = 0; $('vMiss').classList.add('on'); $('vGot').classList.remove('on'); if (sortK === 'amt' || sortK === 'last' || sortK === 'n' || sortK === 'ratio') { sortK = 'pts'; sortD = -1; $('sort').value = 'pts'; $('dir').textContent = '↓ 降序'; } renderTable(); };
-$('sort').onchange = e => { sortK = e.target.value; sortD = sortK === 'rank' ? 1 : -1; $('dir').textContent = sortD < 0 ? '↓ 降序' : '↑ 升序'; page = 0; renderTable(); };
-$('dir').onclick = () => { sortD = -sortD; $('dir').textContent = sortD < 0 ? '↓ 降序' : '↑ 升序'; page = 0; renderTable(); };
+$('vMiss').onclick = () => { view = 'miss'; page = 0; $('vMiss').classList.add('on'); $('vGot').classList.remove('on'); if (['amt', 'last', 'n', 'ratio'].includes(sortK)) setSort('pts'); else renderTable(); };
+$('sort').onchange = e => setSort(e.target.value);
+$('dir').onclick = () => setSort(sortK, -sortD);
+document.querySelector('.stack thead').onclick = e => { const th = e.target.closest('th[data-k]'); if (th) setSort(th.dataset.k, th.dataset.k === sortK ? -sortD : undefined); };
 $('prev').onclick = () => { page--; renderTable(); $('list').scrollIntoView({block: 'start'}); };
 $('next').onclick = () => { page++; renderTable(); $('list').scrollIntoView({block: 'start'}); };
-$('tb').onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; const a = b.dataset.x; opened.has(a) ? opened.delete(a) : opened.add(a); renderTable(); };
+$('tb').onclick = async e => {
+  const c = e.target.closest('[data-c]');
+  if (c) { flash(c, await copyText(c.dataset.c) ? '已复制' : '复制失败'); return; }
+  const b = e.target.closest('[data-x]'); if (!b) return;
+  const a = b.dataset.x; opened.has(a) ? opened.delete(a) : opened.add(a); renderTable();
+};
+$('hourly').addEventListener('toggle', renderHours);
+const svg = $('chart');
+const hoverAt = e => {
+  if (!CH) return;
+  const x = e.clientX - svg.getBoundingClientRect().left;
+  if (x < CH.L - 12 || x > CH.W - CH.R + 12) { hideHover(); return; }
+  showHover(nearest(CH.t0 + (x - CH.L) / (CH.W - CH.L - CH.R) * (CH.t1 - CH.t0)));
+};
+svg.addEventListener('pointermove', hoverAt);
+svg.addEventListener('pointerdown', hoverAt);
+svg.addEventListener('pointerleave', hideHover);
+svg.addEventListener('focus', () => { if (CH) showHover(hov ?? CH.pts.length - 1); });
+svg.addEventListener('blur', hideHover);
+svg.addEventListener('keydown', e => {
+  if (!CH) return;
+  const n = CH.pts.length; let i = hov ?? n - 1;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const d = e.key === 'ArrowLeft' ? -1 : 1, j = nearest(CH.pts[i][0] + d * (CH.t1 - CH.t0) / 40);
+    i = j !== i ? j : Math.max(0, Math.min(n - 1, i + d));
+  } else if (e.key === 'Home') i = 0;
+  else if (e.key === 'End') i = n - 1;
+  else return;
+  e.preventDefault(); showHover(i);
+});
 $('csv').onclick = exportCSV;
 $('btnApi').onclick = fetchApi;
 $('btnApiStop').onclick = () => { apiStop = true; };
@@ -919,11 +1143,14 @@ chartRO.observe($('chart'));
 /* ---------- 启动：先显示本机缓存，再增量同步 ---------- */
 (async () => {
   loadSettings();
+  const q0 = qFromUrl();
+  if (q0) { $('q').value = q0; setQ(q0); }
   await loadPts();
   const c = cfg(), D = dists(c), ref = ls.get(RK, {})[D.join(',') + '|' + c.refTx.toLowerCase()];
   const token = (c.token || (ref && ref.token) || '').toLowerCase();
   if (token && D.length) { const s = await idb.get(`st|${token}|${D.join(',')}`); if (s && s.v === 1) { useState(s); st.ref = ref && ref.token === token ? ref : null; } }
   render();
+  if (q0) $('list').scrollIntoView({block: 'start'});
   sync();
 })();
 })();
