@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PREDICT S1 空投领取进度</title>
+<meta name="description" content="链上实时统计 PREDICT S1 空投发放地址的领取进度，列出全部领取地址，并按地址匹配 S1 积分与用户名。">
+<style>
+/* VOICE  冷静、可核对，像一张对账单
+   IDEA   发放进度是账面数字，每一行都能点回链上交易核对
+   PICTURE 黄色色块里的发放百分比 + 累计发放曲线
+   COLOUR and TYPE 白底墨色，唯一的暖黄只给关键数字；系统无衬线，等宽数字
+   LAYOUT 先给数字和曲线，再给统计行、领取地址表；积分数据源和设置放在后面 */
+:root{--bg:#fff;--ink:#101418;--muted:#5b6875;--line:#e3e7eb;--soft:#f4f6f8;--hl:#ffd84a;--ok:#137a52;--bad:#b42318;--warn:#9a5b00;--link:#1d4ed8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#101418;--ink:#e8edf2;--muted:#97a3b0;--line:#27313b;--soft:#161d24;--ok:#4cc38a;--bad:#f97066;--warn:#f5b041;--link:#8ab4ff}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+.band{padding:clamp(22px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,48px);line-height:1.06;margin:.1em 0 .3em;text-wrap:balance;word-break:keep-all;letter-spacing:-.01em}
+h2{font-size:24px;line-height:1.2;margin:0 0 4px}
+h3{font-size:17px;margin:0 0 10px}
+p{margin:0 0 8px}
+.muted{color:var(--muted)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.crumb{margin:0;color:var(--muted);font-size:14px}
+.meta{font-size:14px;color:var(--muted);margin-bottom:14px}.meta .mono,.meta a{white-space:nowrap}
+.slab{background:var(--hl);color:#101418;border-radius:14px;padding:18px 20px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:end}
+.big{font-size:clamp(56px,9vw,96px);font-weight:800;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.big small{font-size:.42em;font-weight:700;margin-left:2px}
+.slab-r{font-size:15px;line-height:1.55;padding-bottom:6px}
+.slab-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{grid-column:1/-1;height:10px;background:rgba(16,20,24,.16);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:#101418;border-radius:inherit;transition:width .6s ease}
+.note{margin:10px 0 0;font-size:15px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--muted)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px;cursor:pointer;color:var(--ink)}
+.chk input{width:18px;height:18px;min-height:0;margin:0}
+.status{margin:12px 0 6px;font-size:14px;color:var(--muted);min-height:1.5em;overflow-wrap:anywhere}
+.status[data-k=ok]{color:var(--ok)}.status[data-k=bad]{color:var(--bad)}
+.prog{height:3px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+.fig{position:relative;min-height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .area{fill:var(--ink);opacity:.08}.fig .line{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.fig .grid{stroke:var(--line)}.fig .cap{stroke:var(--muted);stroke-dasharray:4 4}
+.fig text{fill:var(--muted);font-size:12px}.fig .ttl{fill:var(--ink);font-size:13px;font-weight:600}
+.fig .dot{fill:var(--hl);stroke:var(--ink);stroke-width:2}
+.stats{padding-top:0}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.kpis>div{padding:14px 14px 14px 0}
+.stats span{display:block;font-size:13px;color:var(--muted)}
+.stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats em{display:block;font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap}
+.recon{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.recon.ok{color:var(--ok)}.recon.warn{color:var(--warn)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;resize:vertical}
+.toolbar input[type=search]{flex:1 1 260px;width:auto}
+.toolbar select{width:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:42px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:600;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:2px solid var(--ink);white-space:nowrap}
+th.num{text-align:right}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.nm{max-width:16em;overflow-wrap:anywhere}
+.lnk{min-height:30px;padding:0;border:0;background:none;color:var(--link);font-size:15px;white-space:nowrap}
+tr.det td{background:var(--soft);padding:10px 14px}
+.det-in{display:grid;gap:4px;font-size:14px}
+.det-in div{display:flex;flex-wrap:wrap;gap:2px 14px}
+.det-in b{font-variant-numeric:tabular-nums}
+.empty{text-align:center;color:var(--muted);padding:28px}
+.pager{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px;color:var(--muted)}
+.alt{background:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}
+label input,label textarea{margin-top:4px}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin-top:6px}
+pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;overflow:auto;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.foot{font-size:14px;color:var(--muted)}
+@media (max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.cards,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{min-height:250px}.slab{grid-template-columns:minmax(0,1fr)}
+  table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start;max-width:none}
+  .stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);white-space:normal}
+  .stack td:empty{display:none}.stack tr.det td{padding:10px}.stack tr.det td::before,.stack td.empty::before{content:none}.stack td.empty{padding:20px 0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <p class="crumb">BNB Chain · 链上 Transfer 事件实时统计 · 非官方工具</p>
+      <h1>PREDICT S1 空投领取进度</h1>
+      <p class="meta" id="meta">发放地址与代币信息同步后显示</p>
+      <div class="slab">
+        <div class="big"><span id="pct">—</span><small>%</small></div>
+        <div class="slab-r">
+          <div>已发放 <b id="hDist">—</b></div>
+          <div>地址总额 <b id="hBase">—</b><span>（已发放 + 剩余）</span></div>
+        </div>
+        <div class="bar" aria-hidden="true"><i id="hBar"></i></div>
+      </div>
+      <p class="note" id="hS1">占 S1 空投总额的比例同步后显示</p>
+      <div class="actions">
+        <button id="btnSync" class="primary">同步链上数据</button>
+        <button id="btnStop" disabled>停止</button>
+        <label class="chk"><input type="checkbox" id="f_autoRefresh"> 每分钟自动刷新</label>
+      </div>
+      <p class="status" id="status" role="status">准备中…</p>
+      <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+    </div>
+    <div class="fig"><svg id="chart" role="img" aria-label="累计发放曲线"></svg></div>
+  </div>
+</header>
+
+<section class="band stats">
+  <div class="wrap kpis">
+    <div><span>累计发放</span><b id="sDist">—</b></div>
+    <div><span>地址剩余</span><b id="sBal">—</b></div>
+    <div><span>领取地址（去重）</span><b id="sAddr">—</b></div>
+    <div><span>批量发放交易</span><b id="sTx">—</b></div>
+    <div><span>代币转账笔数</span><b id="sXfer">—</b></div>
+    <div><span>最近一笔发放</span><b id="sLast">—</b><em id="sLastB"></em></div>
+  </div>
+  <div class="wrap"><p class="recon" id="recon"></p></div>
+</section>
+
+<section class="band" id="list" style="padding-top:8px">
+  <div class="wrap">
+    <h2>领取地址</h2>
+    <p class="muted" id="cover">尚未载入 S1 积分名单，用户名和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。</p>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="搜索地址或用户名" autocomplete="off" aria-label="搜索地址或用户名">
+      <div class="seg"><button id="vGot" class="on">已领取</button><button id="vMiss">名单中未领取</button></div>
+      <select id="sort" aria-label="排序">
+        <option value="amt">按已领取数量</option>
+        <option value="pts">按 S1 积分</option>
+        <option value="rank">按排名</option>
+        <option value="last">按最近领取</option>
+        <option value="n">按领取次数</option>
+        <option value="ratio">按到账/积分</option>
+      </select>
+      <button id="dir" aria-label="切换升降序">↓ 降序</button>
+      <button id="csv">导出 CSV</button>
+    </div>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th class="num">#</th><th>领取地址</th><th>用户名</th><th class="num">S1 积分</th><th class="num">排名</th><th class="num" id="thAmt">已领取</th><th class="num">次数</th><th>最近领取（北京时间）</th><th class="num">到账/积分</th></tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <div class="pager"><button id="prev">上一页</button><span id="pinfo"></span><button id="next">下一页</button></div>
+  </div>
+</section>
+
+<section class="band alt" id="pts">
+  <div class="wrap">
+    <h2>S1 积分与用户名</h2>
+    <p class="muted">链上只有地址。积分和用户名要从 Predict 官方 API 拉取（需要你自己的 API Key），或导入你手上的 S1 名单文件，然后按地址精确匹配。数据只保存在本机浏览器。</p>
+    <p id="ptsSum"></p>
+    <div class="cards">
+      <div class="card">
+        <h3>从 Predict API 拉取</h3>
+        <label>API 地址<input id="f_apiBase" autocomplete="off"></label>
+        <label>接口路径<input id="f_apiPath" autocomplete="off"></label>
+        <label>附加查询参数（可选）<input id="f_apiParams" placeholder="例如 season=1" autocomplete="off"></label>
+        <label>API Key（以 x-api-key 请求头发送）<input id="f_apiKey" type="password" autocomplete="off"></label>
+        <label class="chk"><input type="checkbox" id="f_rememberKey"> 在本机记住 Key</label>
+        <label>跨域代理（可选，{url} 会替换成接口地址）<input id="f_apiProxy" placeholder="https://你的代理/?url={url}" autocomplete="off"></label>
+        <div class="actions"><button id="btnApi" class="primary">拉取积分榜</button><button id="btnApiStop" disabled>停止</button></div>
+        <p class="status" id="apiStatus"></p>
+      </div>
+      <div class="card">
+        <h3>导入名单文件</h3>
+        <p class="muted">CSV / TSV / JSON 都可以。表头可用 address 或 地址、name 或 用户名、points 或 积分、rank 或 排名；没有表头时按内容自动识别。</p>
+        <label>选择文件<input type="file" id="file" accept=".csv,.tsv,.txt,.json"></label>
+        <label>或直接粘贴<textarea id="paste" rows="5" placeholder="address,username,points&#10;0x1234…,alice,12345"></textarea></label>
+        <div class="actions"><button id="btnPaste">导入粘贴内容</button><button id="btnClearPts">清空积分数据</button></div>
+        <p class="status" id="ptsStatus"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-bottom:8px">
+  <div class="wrap">
+    <details id="settings">
+      <summary>设置：发放地址、代币、扫描范围、RPC 节点</summary>
+      <div class="grid2">
+        <label>发放地址（可填多个，逗号或换行分隔）<textarea id="f_distributor" rows="2"></textarea></label>
+        <label>参考交易哈希（用来自动识别代币合约）<input id="f_refTx" autocomplete="off"></label>
+        <label>代币合约（留空则从参考交易识别）<input id="f_token" placeholder="自动识别" autocomplete="off"></label>
+        <label>S1 空投总额（枚）<input id="f_s1Total" inputmode="numeric"></label>
+        <label>扫描起始时间（北京时间）<input id="f_startTime" type="datetime-local"></label>
+        <label>或起始区块（填了就优先用它）<input id="f_startBlock" inputmode="numeric" placeholder="按起始时间自动定位"></label>
+        <label>RPC 节点（每行一个，需支持跨域和 eth_getLogs）<textarea id="f_rpcs" rows="5"></textarea></label>
+        <label>排除地址（转给这些地址的不算发放）<textarea id="f_exclude" rows="5" placeholder="每行一个地址"></textarea></label>
+      </div>
+      <p class="muted" id="refInfo"></p>
+      <div class="actions" style="margin-bottom:14px"><button id="btnSave" class="primary">保存并重新同步</button><button id="btnReset">清空链上缓存后重扫</button></div>
+    </details>
+    <details>
+      <summary>同步日志</summary>
+      <pre id="log">（暂无）</pre>
+    </details>
+  </div>
+</section>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p>数据来源：进度和领取地址来自 BSC 链上代币合约的 Transfer 事件（从发放地址转出即计为发放），余额用 balanceOf 读取，并用「转入 − 转出 = 余额」对账。S1 积分和用户名来自你提供的 Predict API Key 或名单文件，按地址精确匹配；领取地址与 Predict 账户地址不同时匹配不到。</p>
+    <p>所有数据只缓存在本机浏览器（IndexedDB 和 localStorage），不会上传。非官方工具，数字仅供参考，以链上数据和 predict.fun 官方为准。</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const SEL = {symbol: '0x95d89b41', name: '0x06fdde03', decimals: '0x313ce567', balanceOf: '0x70a08231'};
+const CONF = 5, MINC = 20, MAXC = 50000;
+const DEF = {
+  distributor: '0xe663b1071841c6997b9A4Ecaeb6BF16df0a22E44',
+  refTx: '0x00bc6f8b0f5ded1b9b859abbfe8feb717dc480462a5c5b3682f7ba7fc56b6c9b',
+  token: '',
+  startTime: '2026-12-11T00:00',
+  startBlock: '',
+  s1Total: '70000000',
+  rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc.drpc.org', 'https://binance.llamarpc.com', 'https://1rpc.io/bnb', 'https://bsc-dataseed.bnbchain.org'].join('\n'),
+  exclude: '',
+  apiBase: 'https://api.predict.fun',
+  apiPath: '/v1/leaderboard',
+  apiParams: '',
+  apiKey: '',
+  apiProxy: '',
+  rememberKey: false,
+  autoRefresh: false
+};
+const KEYS = Object.keys(DEF), SK = 'pa.settings.v1', RK = 'pa.ref.v1';
+
+/* ---------- 小工具 ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex = n => '0x' + Number(n).toString(16);
+const big = h => { try { return h && h !== '0x' ? BigInt(h) : 0n; } catch { return 0n; } };
+const isAddr = s => /^0x[0-9a-fA-F]{40}$/.test(s);
+const isHash = s => /^0x[0-9a-fA-F]{64}$/.test(s);
+const topic = a => '0x' + a.slice(2).toLowerCase().padStart(64, '0');
+const tAddr = t => '0x' + String(t).slice(-40).toLowerCase();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const host = u => { try { return new URL(u).host; } catch { return String(u); } };
+const shortA = a => a.slice(0, 6) + '…' + a.slice(-4);
+const grp = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const fmtInt = n => n == null || !Number.isFinite(+n) ? '—' : grp(String(Math.round(n)));
+const nf2 = new Intl.NumberFormat('en-US', {maximumFractionDigits: 2});
+const num = v => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[,\s_]/g, '')); return Number.isFinite(n) ? n : null; };
+function units(v, dec, dp = 2) {
+  const neg = v < 0n; if (neg) v = -v;
+  const b = 10n ** BigInt(dec), sc = 10n ** BigInt(dp);
+  let ip = v / b, f = ((v % b) * sc + b / 2n) / b;
+  if (f >= sc) { ip += 1n; f -= sc; }
+  return (neg ? '-' : '') + grp(ip.toString()) + (dp ? '.' + f.toString().padStart(dp, '0') : '');
+}
+const toNum = (v, dec) => Number(v) / 10 ** dec;
+const pctOf = (a, b) => b > 0n ? Number(a * 1000000n / b) / 10000 : 0;
+const cn = x => { const a = Math.abs(x); return a >= 1e8 ? nf2.format(+(x / 1e8).toFixed(2)) + ' 亿' : a >= 1e4 ? nf2.format(+(x / 1e4).toFixed(a >= 1e6 ? 0 : 1)) + ' 万' : nf2.format(x); };
+const TF = new Intl.DateTimeFormat('en-GB', {timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+const tp = sec => { const p = {}; for (const x of TF.formatToParts(new Date(sec * 1000))) p[x.type] = x.value; return p; };
+const bj = sec => { if (!sec) return '—'; const p = tp(sec); return `${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`; };
+const bjFull = sec => { if (!sec) return '—'; const p = tp(sec); return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`; };
+const bjHM = (sec, d) => { const p = tp(sec); return (d ? `${p.month}-${p.day} ` : '') + `${p.hour}:${p.minute}`; };
+const bjToSec = v => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 8, +m[5]) / 1000 : null; };
+const scan$ = (a, b) => `https://bscscan.com/${a}/${b}`;
+
+/* ---------- 本地存储 ---------- */
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const idb = (() => {
+  const mem = new Map(); let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    try { const r = indexedDB.open('predict-airdrop', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); }
+  }));
+  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  return {
+    async get(k) { try { const v = await run('readonly', s => s.get(k)); return v === undefined ? mem.get(k) : v; } catch { return mem.get(k); } },
+    async set(k, v) { mem.set(k, v); try { await run('readwrite', s => s.put(v, k)); } catch {} },
+    async del(k) { mem.delete(k); try { await run('readwrite', s => s.delete(k)); } catch {} }
+  };
+})();
+
+/* ---------- 设置 ---------- */
+function loadSettings() {
+  const s = {...DEF, ...ls.get(SK, {})};
+  for (const k of KEYS) { const el = $('f_' + k); if (!el) continue; if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] ?? ''; }
+}
+function cfg() {
+  const c = {};
+  for (const k of KEYS) { const el = $('f_' + k); c[k] = !el ? DEF[k] : el.type === 'checkbox' ? el.checked : el.value.trim(); }
+  return c;
+}
+function saveSettings() { const c = cfg(); if (!c.rememberKey) c.apiKey = ''; ls.set(SK, c); }
+const dists = c => [...new Set((c.distributor.match(/0x[0-9a-fA-F]{40}/g) || []).map(a => a.toLowerCase()))].sort();
+const excluded = () => new Set((cfg().exclude.match(/0x[0-9a-fA-F]{40}/g) || []).map(a => a.toLowerCase()));
+
+/* ---------- 日志与状态 ---------- */
+const LOG = [];
+function log(m) { LOG.push(`${new Date().toLocaleTimeString('zh-CN', {hour12: false})}  ${m}`); if (LOG.length > 500) LOG.shift(); $('log').textContent = LOG.join('\n'); }
+function say(id, m, k = '') { const el = $(id); el.textContent = m; el.dataset.k = k; }
+const status = (m, k) => say('status', m, k);
+const prog = f => { $('prog').style.width = (Math.max(0, Math.min(1, f || 0)) * 100).toFixed(1) + '%'; };
+
+/* ---------- JSON-RPC：多节点轮换、失败切换 ---------- */
+let EPS = [], rr = 0, rid = 1;
+function setEps(urls) { EPS = [...new Set(urls)].map(url => ({url, ok: true, logs: true, fails: 0, lat: 0, head: 0, chunk: 5000, bad: Infinity})); }
+async function call(ep, method, params, timeout = 25000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), timeout);
+  try {
+    let r;
+    try { r = await fetch(ep.url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: rid++, method, params}), signal: ac.signal}); }
+    catch (e) { const x = new Error(e.name === 'AbortError' ? '请求超时' : '连不上（网络不通或跨域被拦截）'); x.timeout = e.name === 'AbortError'; x.net = true; throw x; }
+    const text = await r.text();
+    if (!r.ok) { const x = new Error(`HTTP ${r.status} ${text.slice(0, 160)}`); x.status = r.status; throw x; }
+    let j; try { j = JSON.parse(text); } catch { throw new Error('返回的不是 JSON：' + text.slice(0, 80)); }
+    if (j.error) { const x = new Error(j.error.message || JSON.stringify(j.error)); x.code = j.error.code; throw x; }
+    return j.result;
+  } catch (e) { if (e.name === 'AbortError') { const x = new Error('请求超时'); x.timeout = true; throw x; } throw e; }
+  finally { clearTimeout(t); }
+}
+const usable = logs => EPS.filter(e => e.ok && (!logs || e.logs));
+function pick(logs) { const u = usable(logs); if (!u.length) throw new Error(logs ? '没有能查日志的 RPC 节点了' : '没有可用的 RPC 节点了'); return u[rr++ % u.length]; }
+function fail(ep, e) { ep.fails++; if (ep.fails >= 5 && ep.ok) { ep.ok = false; log(`暂停使用 ${host(ep.url)}（连续出错：${e.message}）`); } }
+async function rpc(method, params, o = {}) {
+  let last; const n = o.tries || Math.max(3, usable(o.logs).length + 1);
+  for (let i = 0; i < n; i++) {
+    const ep = pick(o.logs);
+    try {
+      const r = await call(ep, method, params, o.timeout);
+      if (r == null && o.need) { last = new Error(`${host(ep.url)} 没有返回数据`); continue; }
+      ep.fails = 0; return r;
+    } catch (e) { last = e; fail(ep, e); await sleep(200 * (i + 1)); }
+  }
+  throw last;
+}
+const isNoLogs = e => e.code === -32601 || /not (supported|available|allowed|whitelisted|enabled)|does not exist|method not found|unsupported method|disabled/i.test(e.message);
+const isRange = e => !!e.timeout || e.status === 413 || (/range|too (large|wide|big|many)|more than|exceed|limit|max(imum)? |result window|response size|too much|10000|timeout|timed out/i.test(e.message) && !/rate.?limit|per second|too many requests|credits|quota|429/i.test(e.message));
+
+async function probe() {
+  status('检测 RPC 节点…');
+  await Promise.all(EPS.map(async ep => {
+    for (let a = 0; a < 2; a++) {
+      const t0 = performance.now();
+      try {
+        const [id, bn] = await Promise.all([call(ep, 'eth_chainId', [], 9000), call(ep, 'eth_blockNumber', [], 9000)]);
+        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true;
+        if (parseInt(id, 16) !== 56) { ep.ok = false; log(`${host(ep.url)}：chainId ${parseInt(id, 16)} 不是 BSC 主网，忽略`); }
+        return;
+      } catch (e) { ep.ok = false; if (a || e.net) { log(`${host(ep.url)}：${e.message}`); return; } await sleep(600); }
+    }
+  }));
+  const ok = EPS.filter(e => e.ok);
+  if (!ok.length) throw new Error('所有 RPC 节点都连不上（网络不通或被浏览器跨域拦截）。请在「设置」里换一个支持跨域的 BSC RPC 节点。');
+  const top = Math.max(...ok.map(e => e.head));
+  for (const e of ok) if (top - e.head > 60) { e.logs = false; log(`${host(e.url)}：落后最新区块 ${top - e.head} 块，不用于扫描`); }
+  ok.sort((a, b) => a.lat - b.lat);
+  EPS = [...ok, ...EPS.filter(e => !e.ok)];
+  log('可用节点：' + ok.map(e => `${host(e.url)}（${Math.round(e.lat)}ms）`).join('、'));
+  return Math.min(...ok.filter(e => e.logs).map(e => e.head));
+}
+
+/* ---------- 区块时间 ---------- */
+let ANCH = [], BT = 0.45;
+function anchor(n, ts) {
+  if (!ts) return;
+  let lo = 0, hi = ANCH.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; ANCH[m][0] < n ? lo = m + 1 : hi = m; }
+  if (ANCH[lo] && ANCH[lo][0] === n) return;
+  ANCH.splice(lo, 0, [n, ts]);
+}
+function tsOf(n) {
+  const A = ANCH, L = A.length;
+  if (!L) return 0;
+  if (L === 1) return Math.round(A[0][1] + (n - A[0][0]) * BT);
+  let lo = 0, hi = L - 1;
+  if (n <= A[0][0]) hi = 1;
+  else if (n >= A[L - 1][0]) lo = L - 2;
+  else while (hi - lo > 1) { const m = (lo + hi) >> 1; A[m][0] <= n ? lo = m : hi = m; }
+  const [n0, t0] = A[lo], [n1, t1] = A[hi];
+  return Math.round(t0 + (n - n0) * (t1 - t0) / ((n1 - n0) || 1));
+}
+async function getBlock(tag) {
+  const b = await rpc('eth_getBlockByNumber', [typeof tag === 'number' ? hex(tag) : tag, false], {need: true});
+  const r = {n: parseInt(b.number, 16), ts: parseInt(b.timestamp, 16)};
+  anchor(r.n, r.ts); return r;
+}
+async function blockAtTime(sec, head) {
+  if (sec >= head.ts) return head.n;
+  try { const p = await getBlock(Math.max(1, head.n - 50000)); if (head.n > p.n && head.ts > p.ts) BT = (head.ts - p.ts) / (head.n - p.n); } catch {}
+  const est = Math.max(1, head.n - Math.ceil((head.ts - sec) / BT));
+  try {
+    let hi = head, lo = await getBlock(Math.max(1, est - 2000)), step = 20000;
+    while (lo.ts >= sec && lo.n > 1) { hi = lo; lo = await getBlock(Math.max(1, lo.n - step)); step *= 4; }
+    for (let i = 0; i < 64 && hi.n - lo.n > 1; i++) {
+      let m = i % 2 ? Math.floor((lo.n + hi.n) / 2) : Math.round(lo.n + (sec - lo.ts) / ((hi.ts - lo.ts) || 1) * (hi.n - lo.n));
+      m = Math.min(hi.n - 1, Math.max(lo.n + 1, m));
+      const b = await getBlock(m);
+      if (b.ts >= sec) hi = b; else lo = b;
+    }
+    return hi.n;
+  } catch (e) {
+    log(`按时间定位区块失败（${e.message}），按平均出块 ${BT.toFixed(3)} 秒估算并多扫 10 分钟`);
+    return Math.max(1, est - Math.ceil(600 / BT));
+  }
+}
+
+/* ---------- 代币 ---------- */
+function abiStr(h) {
+  if (!h || h === '0x') return '';
+  const s = h.slice(2), dec = x => new TextDecoder().decode(new Uint8Array((x.match(/../g) || []).map(b => parseInt(b, 16)))).replace(/\0/g, '');
+  try {
+    if (s.length >= 128) { const off = parseInt(s.slice(0, 64), 16) * 2, len = parseInt(s.slice(off, off + 64), 16); if (len < 200 && off + 64 + len * 2 <= s.length) return dec(s.slice(off + 64, off + 64 + len * 2)); }
+    return dec(s.slice(0, 64));
+  } catch { return ''; }
+}
+async function tokenMeta(t) {
+  const c = d => rpc('eth_call', [{to: t, data: d}, 'latest']);
+  const [s, nm, d] = await Promise.all([c(SEL.symbol).catch(() => ''), c(SEL.name).catch(() => ''), c(SEL.decimals)]);
+  const decimals = parseInt(d, 16);
+  if (!Number.isFinite(decimals) || decimals > 36) throw new Error('读取代币精度失败：该地址可能不是 BEP-20 代币');
+  return {symbol: abiStr(s) || 'TOKEN', name: abiStr(nm), decimals};
+}
+async function detectToken(txh, D) {
+  let rc;
+  try { rc = await rpc('eth_getTransactionReceipt', [txh], {need: true}); }
+  catch (e) { throw new Error(`读不到参考交易（${e.message}）。可能是交易哈希不对，或节点裁剪了历史数据：请换一个保留历史数据的 RPC 节点，或在「设置」里直接填代币合约。`); }
+  const Dt = new Set(D.map(topic));
+  const hits = (rc.logs || []).filter(l => (l.topics || []).length === 3 && l.topics[0].toLowerCase() === TRANSFER && Dt.has(l.topics[1].toLowerCase()));
+  if (!hits.length) throw new Error('参考交易里没有从发放地址转出的代币。请检查交易哈希和发放地址，或在「设置」里直接填代币合约。');
+  const cnt = {};
+  for (const l of hits) { const a = l.address.toLowerCase(); cnt[a] = (cnt[a] || 0) + 1; }
+  const token = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  const mine = hits.filter(l => l.address.toLowerCase() === token);
+  return {tx: txh.toLowerCase(), token, block: parseInt(rc.blockNumber, 16), n: mine.length, to: new Set(mine.map(l => tAddr(l.topics[2]))).size, sum: mine.reduce((s, l) => s + big(l.data), 0n).toString()};
+}
+async function balanceOf(D, tag) {
+  let sum = 0n;
+  for (const a of D) sum += big(await rpc('eth_call', [{to: st.token, data: SEL.balanceOf + a.slice(2).padStart(64, '0')}, tag]));
+  return sum;
+}
+
+/* ---------- 链上状态与扫描 ---------- */
+let st = null, busy = false, stopReq = false, timer = 0, seenO = new Set(), seenI = new Set();
+function useState(s) {
+  st = s; ANCH = s.anchors || (s.anchors = []);
+  seenO = new Set(s.out.map(t => t[1] + ':' + t[2]));
+  seenI = new Set(s.inn.map(t => t[1] + ':' + t[2]));
+}
+function persist() { if (st) { st.anchors = ANCH; idb.set(st.key, st); } }
+function ingest(o, i) {
+  const D = new Set(st.dists);
+  for (const l of o) {
+    if (l.removed) continue;
+    const to = tAddr(l.topics[2]), k = l.transactionHash.toLowerCase() + ':' + parseInt(l.logIndex, 16);
+    if (D.has(to) || seenO.has(k)) continue;
+    seenO.add(k);
+    st.out.push([parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), to, l.data, l.blockTimestamp ? parseInt(l.blockTimestamp, 16) : 0, tAddr(l.topics[1])]);
+  }
+  for (const l of i) {
+    if (l.removed) continue;
+    const fr = tAddr(l.topics[1]), k = l.transactionHash.toLowerCase() + ':' + parseInt(l.logIndex, 16);
+    if (D.has(fr) || seenI.has(k)) continue;
+    seenI.add(k);
+    st.inn.push([parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), fr, l.data]);
+  }
+}
+async function probeLogs() {
+  const r = st.ref, f = {address: st.token, fromBlock: hex(r.block), toBlock: hex(r.block), topics: [TRANSFER, st.dists.map(topic)]};
+  await Promise.all(usable(true).map(async ep => {
+    try {
+      const x = await call(ep, 'eth_getLogs', [f], 15000);
+      if (!Array.isArray(x) || !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
+    } catch (e) {
+      if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs`); } else log(`${host(ep.url)}：日志探测出错（${e.message}）`);
+    }
+  }));
+  if (!usable(true).length) throw new Error('没有能查到历史日志的 RPC 节点。请在「设置」里加一个支持 eth_getLogs、保留历史数据的节点（例如你自己的 NodeReal、Ankr 或 QuickNode 地址）。');
+}
+async function scan(from, to) {
+  const Dt = st.dists.map(topic), stack = [], done = new Map(), total = to - from + 1;
+  let next = from, committed = from - 1, fatal = null, streak = 0, saved = performance.now();
+  const work = async () => {
+    while (!stopReq && !fatal) {
+      let ep; try { ep = pick(true); } catch (e) { fatal = e; return; }
+      let r = stack.pop();
+      if (r && r[1] - r[0] + 1 > ep.chunk) { stack.push([r[0] + ep.chunk, r[1]]); r = [r[0], r[0] + ep.chunk - 1]; }
+      if (!r) { if (next > to) return; r = [next, Math.min(to, next + ep.chunk - 1)]; next = r[1] + 1; }
+      const size = r[1] - r[0] + 1, f = {address: st.token, fromBlock: hex(r[0]), toBlock: hex(r[1])};
+      try {
+        const [o, i] = await Promise.all([call(ep, 'eth_getLogs', [{...f, topics: [TRANSFER, Dt]}]), call(ep, 'eth_getLogs', [{...f, topics: [TRANSFER, null, Dt]}])]);
+        if (!Array.isArray(o) || !Array.isArray(i)) throw new Error('eth_getLogs 返回格式异常');
+        ep.fails = 0; streak = 0;
+        if (size >= ep.chunk && o.length + i.length < 3000) ep.chunk = Math.max(MINC, Math.min(MAXC, ep.bad - 1, Math.ceil(ep.chunk * 1.5)));
+        done.set(r[0], [r[1], o, i]);
+        while (done.has(committed + 1)) { const [b, oo, ii] = done.get(committed + 1); done.delete(committed + 1); ingest(oo, ii); committed = b; }
+        st.scannedTo = committed;
+        const f2 = (committed - from + 1) / total; prog(f2);
+        status(`扫描区块 ${fmtInt(from)} → ${fmtInt(to)}：${(f2 * 100).toFixed(1)}%，已找到 ${fmtInt(st.out.length)} 笔发放`);
+        if (performance.now() - saved > 2500) { saved = performance.now(); persist(); renderSoon(); }
+      } catch (e) {
+        stack.push(r);
+        if (stopReq) return;
+        if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs（${e.message}）`); continue; }
+        if (size > MINC && isRange(e)) {
+          stack.pop();
+          ep.bad = Math.min(ep.bad, size); ep.chunk = Math.max(MINC, Math.floor(size / 2));
+          const m = r[0] + Math.floor(size / 2); stack.push([m, r[1]], [r[0], m - 1]);
+          log(`${host(ep.url)}：一次查 ${fmtInt(size)} 块被拒（${e.message.slice(0, 60)}），改为每次 ${fmtInt(ep.chunk)} 块`);
+          continue;
+        }
+        streak++; fail(ep, e);
+        log(`${host(ep.url)}：查询区块 ${r[0]}-${r[1]} 失败（${e.message.slice(0, 100)}），稍后重试`);
+        if (streak > 20) { fatal = e; return; }
+        await sleep(Math.min(10000, 400 * 2 ** Math.min(streak, 5)));
+      }
+    }
+  };
+  const C = Math.max(2, Math.min(6, usable(true).length * 2));
+  await Promise.all(Array.from({length: C}, work));
+  persist();
+  if (fatal) throw fatal;
+}
+
+async function sync() {
+  if (busy) return;
+  busy = true; stopReq = false; setBusy(true); prog(0);
+  const c = cfg(); saveSettings();
+  try {
+    const D = dists(c);
+    if (!D.length) throw new Error('请在「设置」里填写发放地址');
+    if (c.token && !isAddr(c.token)) throw new Error('代币合约地址格式不对');
+    if (!c.token && !isHash(c.refTx)) throw new Error('请填写参考交易哈希，或在「设置」里直接填代币合约地址');
+    setEps(c.rpcs.split(/\s+/).filter(u => /^https?:\/\//i.test(u)));
+    if (!EPS.length) throw new Error('请在「设置」里至少填一个 RPC 节点');
+    const safeHead = await probe();
+    if (!Number.isFinite(safeHead)) throw new Error('没有同步到最新区块的 RPC 节点可用来扫描');
+    const dk = D.join(','), refs = ls.get(RK, {}), rkey = dk + '|' + c.refTx.toLowerCase();
+    let ref = refs[rkey] || null;
+    if (!ref && isHash(c.refTx)) {
+      status('读取参考交易，识别代币合约…');
+      try { ref = await detectToken(c.refTx, D); refs[rkey] = ref; ls.set(RK, refs); log(`参考交易：代币 ${ref.token}，${ref.n} 笔转出，${ref.to} 个收款地址`); }
+      catch (e) { if (!c.token) throw e; log('参考交易读取失败：' + e.message); }
+    }
+    const token = (c.token || ref.token).toLowerCase(), key = `st|${token}|${dk}`, spec = c.startBlock || c.startTime;
+    if (!st || st.key !== key) { const s = await idb.get(key); if (s && s.v === 1) useState(s); else st = null; }
+    if (!st || st.spec !== spec) useState({v: 1, key, token, dists: D, spec, start: null, scannedTo: null, out: [], inn: [], anchors: [], meta: null});
+    st.ref = ref && ref.token === token ? ref : null;
+    if (!st.meta) { status('读取代币信息…'); st.meta = await tokenMeta(token); log(`代币：${st.meta.symbol}（${st.meta.name || '无名称'}），精度 ${st.meta.decimals}`); }
+    const target = safeHead - CONF, tb = await getBlock(target);
+    if (st.start == null) {
+      if (c.startBlock) { st.start = parseInt(c.startBlock, 10); if (!(st.start > 0)) throw new Error('起始区块格式不对'); }
+      else { const sec = bjToSec(c.startTime); if (!sec) throw new Error('起始时间格式不对'); status('按起始时间定位区块…'); st.start = await blockAtTime(sec, tb); }
+      log(`扫描起点：区块 ${fmtInt(st.start)}（约 ${bjFull(tsOf(st.start))}）`);
+    }
+    if (st.balance == null) { try { st.balance = (await balanceOf(D, 'latest')).toString(); st.balExact = false; } catch {} }
+    render();
+    const from = st.scannedTo == null ? st.start : st.scannedTo + 1;
+    if (from <= target) {
+      if (st.ref && from <= st.ref.block) await probeLogs();
+      log(`扫描区块 ${fmtInt(from)} → ${fmtInt(target)}（${fmtInt(target - from + 1)} 块）`);
+      await scan(from, target);
+    }
+    if (st.scannedTo != null) {
+      status('读取发放地址余额…');
+      try { st.balance = (await balanceOf(D, hex(st.scannedTo))).toString(); st.balExact = true; st.balBlock = st.scannedTo; }
+      catch (e) { st.balance = (await balanceOf(D, 'latest')).toString(); st.balExact = false; st.balBlock = null; log('按区块读余额失败，改用最新余额：' + e.message); }
+    }
+    st.updated = Date.now(); persist(); prog(1);
+    status(stopReq ? `已停止，数据同步到区块 ${fmtInt(st.scannedTo)}` : `已同步到区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）`, stopReq ? '' : 'ok');
+  } catch (e) {
+    console.error(e); status('同步失败：' + e.message, 'bad'); log('同步失败：' + e.message);
+  } finally { busy = false; setBusy(false); render(); schedule(); }
+}
+function setBusy(b) {
+  $('btnSync').disabled = b; $('btnSync').textContent = b ? '同步中…' : '同步链上数据';
+  $('btnStop').disabled = !b; $('btnSave').disabled = b; $('btnReset').disabled = b;
+}
+function schedule() { clearTimeout(timer); if ($('f_autoRefresh').checked) timer = setTimeout(sync, 60000); }
+
+/* ---------- 汇总与渲染 ---------- */
+let AGG = new Map(), SUM = null, rq = 0;
+const renderSoon = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; render(); }); };
+function compute() {
+  const ex = excluded(), agg = new Map(), txs = new Set();
+  let dist = 0n, exo = 0n, outAll = 0n, n = 0, tin = 0n;
+  for (const t of st.out) {
+    const v = big(t[4]); outAll += v;
+    if (ex.has(t[3])) { exo += v; continue; }
+    dist += v; n++; txs.add(t[1]);
+    let r = agg.get(t[3]);
+    if (!r) agg.set(t[3], r = {addr: t[3], total: 0n, n: 0, last: 0, tx: '', ts: 0, items: []});
+    r.total += v; r.n++; r.last = t[0]; r.tx = t[1]; r.ts = t[5]; r.items.push(t);
+  }
+  for (const t of st.inn) tin += big(t[4]);
+  const bal = st.balance != null ? BigInt(st.balance) : null;
+  AGG = agg;
+  SUM = {dist, exo, outAll, n, txs: txs.size, tin, bal, funded: bal != null ? outAll + bal : null, last: st.out.length ? st.out[st.out.length - 1] : null};
+}
+const lastTs = r => r.ts || tsOf(r.last);
+function blank() {
+  for (const id of ['pct', 'hDist', 'hBase', 'sDist', 'sBal', 'sAddr', 'sTx', 'sXfer', 'sLast']) $(id).textContent = '—';
+  $('sLastB').textContent = ''; $('hBar').style.width = '0'; $('recon').textContent = ''; $('refInfo').textContent = '';
+  $('meta').textContent = '发放地址与代币信息同步后显示'; $('hS1').textContent = '占 S1 空投总额的比例同步后显示';
+}
+function render() {
+  if (st && st.meta) compute(); else { AGG = new Map(); SUM = null; }
+  renderPtsSum();
+  if (!st || !st.meta) { blank(); renderTable(); drawChart(); return; }
+  const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg();
+  $('meta').innerHTML = `发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')} · 代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span>`;
+  $('hDist').textContent = `${units(S.dist, dec)} ${sym}`;
+  if (S.funded != null && S.funded > 0n) {
+    const p = pctOf(S.dist, S.funded);
+    $('pct').textContent = p.toFixed(2); $('hBase').textContent = `${units(S.funded, dec)} ${sym}`; $('hBar').style.width = Math.min(100, p) + '%';
+  } else { $('pct').textContent = '—'; $('hBase').textContent = '—'; $('hBar').style.width = '0'; }
+  const s1 = num(c.s1Total);
+  if (s1 > 0) {
+    const s1raw = BigInt(Math.round(s1)) * 10n ** BigInt(dec);
+    $('hS1').textContent = `占 S1 空投总额 ${cn(s1)} 的 ${pctOf(S.dist, s1raw).toFixed(2)}%。S1 还有币安 Alpha 入账和分期发放，单看这个地址不代表全站领取率。`;
+  }
+  $('sDist').textContent = units(S.dist, dec);
+  $('sBal').textContent = S.bal != null ? units(S.bal, dec) : '—';
+  $('sAddr').textContent = fmtInt(AGG.size);
+  $('sTx').textContent = fmtInt(S.txs);
+  $('sXfer').textContent = fmtInt(S.n);
+  if (S.last) { const ts = S.last[5] || tsOf(S.last[0]); $('sLast').innerHTML = `<a href="${scan$('tx', S.last[1])}" target="_blank" rel="noopener">${bj(ts)}</a>`; $('sLastB').textContent = `区块 ${fmtInt(S.last[0])}`; }
+  else { $('sLast').textContent = '—'; $('sLastB').textContent = ''; }
+  renderRecon(dec, sym);
+  if (st.ref) $('refInfo').innerHTML = `参考交易在区块 ${fmtInt(st.ref.block)}，含 ${st.ref.n} 笔 ${esc(sym)} 转出，合计 ${units(BigInt(st.ref.sum), dec)}，收款地址 ${st.ref.to} 个。代币合约 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener" class="mono">${st.token}</a>，扫描起点区块 ${fmtInt(st.start)}。`;
+  drawChart(); renderTable();
+}
+function renderRecon(dec, sym) {
+  const el = $('recon'), S = SUM, u = v => units(v, dec);
+  let msg = '', k = '';
+  if (S.bal == null || !st.balExact || st.balBlock !== st.scannedTo) msg = busy ? '同步中，完成后对账。' : (S.bal != null ? '余额读的是最新区块，暂不对账；重新同步一次即可。' : '');
+  else {
+    const diff = S.bal - (S.tin - S.outAll);
+    if (diff === 0n) { msg = `✓ 对账一致：扫描范围内转入 ${u(S.tin)} − 转出 ${u(S.outAll)} = 区块 ${fmtInt(st.balBlock)} 时的余额 ${u(S.bal)} ${sym}`; k = 'ok'; }
+    else if (diff > 0n) { msg = `余额比「转入 − 转出」多 ${u(diff)} ${sym}：起始时间之前已有净转入（多半是发放前的注资）。只要起点之前没有发放，发放统计不受影响；不确定的话把起始时间提前。`; k = 'warn'; }
+    else { msg = `⚠ 有 ${u(-diff)} ${sym} 的转出没统计到：起点之前可能已有发放，或节点漏了日志。请把起始时间提前，或换节点后「清空链上缓存后重扫」。`; k = 'warn'; }
+  }
+  if (st.ref && st.scannedTo != null && st.ref.block >= st.start && st.ref.block <= st.scannedTo && !st.out.some(t => t[1] === st.ref.tx)) { msg += ' ⚠ 参考交易没有出现在扫描结果里，RPC 节点的日志可能不全，建议换节点重扫。'; k = 'warn'; }
+  if (S.exo > 0n) msg += ` 已排除 ${u(S.exo)} ${sym} 转给排除地址的转出。`;
+  el.textContent = msg.trim(); el.className = 'recon ' + k;
+}
+
+function drawChart() {
+  const s = $('chart'), W = s.clientWidth, H = s.clientHeight;
+  if (!W || !H) return;
+  const pts = [], ex = excluded();
+  if (st && st.meta) { let cum = 0n; for (const t of st.out) { if (ex.has(t[3])) continue; cum += big(t[4]); pts.push([t[5] || tsOf(t[0]), cum]); } }
+  if (!pts.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">${st && st.scannedTo != null ? '扫描范围内还没有发放记录' : '同步后显示累计发放曲线'}</text>`; return; }
+  const dec = st.meta.decimals, last = pts[pts.length - 1][1];
+  const yMax = SUM && SUM.funded > 0n && SUM.funded >= last ? SUM.funded : last;
+  const t0 = pts[0][0], t1 = Math.max(tsOf(st.scannedTo) || 0, pts[pts.length - 1][0], t0 + 60);
+  const L = 56, R = 16, T = 30, B = 28, w = W - L - R, h = H - T - B, narrow = W < 420;
+  const X = ts => L + (ts - t0) / (t1 - t0) * w, Y = v => T + h - Number(v * 100000n / (yMax || 1n)) / 100000 * h;
+  const P = [];
+  for (const [ts, v] of pts) { const x = X(ts), y = Y(v); if (P.length && x - P[P.length - 1][0] < 0.8) P[P.length - 1] = [x, y]; else P.push([x, y]); }
+  const line = `M${X(t0).toFixed(1)},${Y(0n).toFixed(1)}` + P.map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join('') + `L${X(t1).toFixed(1)},${P[P.length - 1][1].toFixed(1)}`;
+  const area = line + `L${X(t1).toFixed(1)},${Y(0n).toFixed(1)}Z`;
+  const yt = [0, 0.5, 1].map(f => { const y = T + h - f * h; return `<line class="grid" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${cn(toNum(yMax, dec) * f)}</text>`; }).join('');
+  const span = t1 - t0, nt = narrow ? 2 : 4;
+  const xt = Array.from({length: nt + 1}, (_, i) => t0 + span * i / nt).map((ts, i) => `<text x="${X(ts)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === nt ? 'end' : 'middle'}">${bjHM(ts, span > 86400)}</text>`).join('');
+  const cap = SUM && SUM.funded > 0n && yMax === SUM.funded ? `<line class="cap" x1="${L}" x2="${W - R}" y1="${T}" y2="${T}"/>` : '';
+  const [lx, ly] = P[P.length - 1];
+  s.innerHTML = `<text class="ttl" x="${L}" y="16">累计发放（北京时间）</text>${yt}${cap}<path class="area" d="${area}"/><path class="line" d="${line}"/><circle class="dot" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="5"/>${xt}`;
+}
+
+/* ---------- 积分名单 ---------- */
+let PTS = new Map(), PSRC = [];
+async function loadPts() {
+  const d = await idb.get('points');
+  PTS = new Map(); PSRC = (d && d.src) || [];
+  if (d && d.rows) for (const r of d.rows) PTS.set(r[0], {addr: r[0], name: r[1] || '', points: r[2], rank: r[3]});
+}
+function savePts() { idb.set('points', {rows: [...PTS.values()].map(p => [p.addr, p.name, p.points, p.rank]), src: PSRC}); }
+const strAddr = v => typeof v === 'string' ? v : v && typeof v === 'object' ? v.address || '' : '';
+function norm(e) {
+  if (!e || typeof e !== 'object') return null;
+  const acc = e.account && typeof e.account === 'object' ? e.account : e.user && typeof e.user === 'object' ? e.user : {};
+  const addr = String(e.address || e.walletAddress || e.addr || strAddr(e.wallet) || strAddr(e.account) || acc.address || '').trim().toLowerCase();
+  if (!isAddr(addr)) return null;
+  let p = e.totalPoints ?? e.total_points ?? e.points ?? e.point ?? e.score ?? e.pp ?? e.total ?? null;
+  if (p && typeof p === 'object') p = p.total ?? p.totalPoints ?? p.points ?? null;
+  const name = e.name ?? e.username ?? e.userName ?? e.displayName ?? e.display_name ?? e.nickname ?? acc.name ?? acc.username ?? '';
+  return {addr, name: typeof name === 'string' || typeof name === 'number' ? String(name).trim().slice(0, 80) : '', points: num(p), rank: num(e.rank ?? e.position ?? e.ranking)};
+}
+function addPts(list) {
+  let n = 0;
+  for (const e of list) {
+    const x = norm(e); if (!x) continue;
+    const o = PTS.get(x.addr) || {addr: x.addr, name: '', points: null, rank: null};
+    if (x.name) o.name = x.name; if (x.points != null) o.points = x.points; if (x.rank != null) o.rank = x.rank;
+    PTS.set(x.addr, o); n++;
+  }
+  return n;
+}
+function parseCSV(text) {
+  const first = text.split(/\r?\n/, 1)[0], cnt = ch => first.split(ch).length;
+  const d = cnt('\t') > cnt(',') && cnt('\t') >= cnt(';') ? '\t' : cnt(';') > cnt(',') ? ';' : ',';
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === d) { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+function parseText(text) {
+  text = text.replace(/^﻿/, '').trim();
+  if (!text) return [];
+  if (/^[\[{]/.test(text)) {
+    const j = JSON.parse(text);
+    let arr = Array.isArray(j) ? j : pageOf(j).list;
+    if (!arr.length && j && typeof j === 'object' && !Array.isArray(j)) {
+      const o = j.data && typeof j.data === 'object' && !Array.isArray(j.data) ? j.data : j;
+      arr = Object.entries(o).map(([k, v]) => v && typeof v === 'object' ? {address: k, ...v} : {address: k, points: v});
+    }
+    return arr;
+  }
+  const rows = parseCSV(text);
+  if (!rows.length) return [];
+  const hasHead = !rows[0].some(c => isAddr(c.trim()));
+  const H = hasHead ? rows[0].map(h => h.trim().toLowerCase()) : [];
+  const find = (re, not = []) => H.findIndex((h, i) => !not.includes(i) && re.test(h));
+  let ia = find(/address|wallet|addr|account|地址|钱包/);
+  const body = hasHead ? rows.slice(1) : rows;
+  if (ia < 0) ia = (body[0] || []).findIndex(c => isAddr(c.trim()));
+  if (ia < 0) return [];
+  let irank = find(/rank|排名|名次/, [ia]), ipts = find(/point|pts|^pp$|score|积分/, [ia, irank]), iname = find(/name|user|nick|display|handle|昵称|用户|名称/, [ia, irank, ipts]);
+  if (!hasHead) {
+    const s = body[0];
+    ipts = s.findIndex((c, i) => i !== ia && num(c) != null);
+    iname = s.findIndex((c, i) => i !== ia && i !== ipts && c.trim() && num(c) == null);
+  }
+  return body.map(r => ({address: (r[ia] || '').trim(), name: iname >= 0 ? (r[iname] || '').trim() : '', points: ipts >= 0 ? r[ipts] : null, rank: irank >= 0 ? r[irank] : null}));
+}
+function importText(text, label) {
+  let list;
+  try { list = parseText(text); } catch (e) { say('ptsStatus', '解析失败：' + e.message, 'bad'); return; }
+  const n = addPts(list);
+  if (!n) { say('ptsStatus', '没有识别到有效记录：需要有一列 0x 开头的 40 位地址。', 'bad'); return; }
+  PSRC.unshift({label, n, at: Date.now()}); PSRC = PSRC.slice(0, 6);
+  savePts(); render(); say('ptsStatus', `已从「${label}」导入 ${fmtInt(n)} 条记录`, 'ok');
+}
+function renderPtsSum() {
+  $('ptsSum').textContent = PTS.size ? `本机已载入 ${fmtInt(PTS.size)} 条积分记录。来源：${PSRC.map(s => `${s.label}（${fmtInt(s.n)} 条，${bjFull(Math.round(s.at / 1000))}）`).join('；') || '未知'}` : '本机还没有积分数据。';
+  const cov = $('cover');
+  if (!PTS.size) { cov.textContent = '尚未载入 S1 积分名单，用户名和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。'; return; }
+  let inter = 0, all = 0, got = 0;
+  for (const p of PTS.values()) { const v = p.points || 0; all += v; if (AGG.has(p.addr)) { inter++; got += v; } }
+  cov.textContent = `积分名单 ${fmtInt(PTS.size)} 人，其中 ${fmtInt(inter)} 人已收到发放（${(inter / PTS.size * 100).toFixed(2)}%${all > 0 ? `，按积分计 ${(got / all * 100).toFixed(2)}%` : ''}）；${fmtInt(AGG.size)} 个领取地址中有 ${fmtInt(inter)} 个能对上积分。`;
+}
+
+/* ---------- Predict API ---------- */
+let apiStop = false;
+function pageOf(j) {
+  const d = j && typeof j === 'object' && 'data' in j ? j.data : j;
+  let list = Array.isArray(d) ? d : d && typeof d === 'object' ? (d.items || d.entries || d.leaderboard || d.results || d.list || d.rows || d.edges || d.data) : null;
+  if (!Array.isArray(list)) list = [];
+  list = list.map(x => x && x.node ? x.node : x);
+  let next = j?.cursor ?? j?.nextCursor ?? d?.cursor ?? d?.nextCursor ?? j?.pageInfo?.endCursor ?? d?.pageInfo?.endCursor ?? null;
+  if ((j?.pageInfo?.hasNextPage ?? d?.pageInfo?.hasNextPage) === false) next = null;
+  return {list, next: next == null || next === '' ? null : String(next)};
+}
+async function fetchApi() {
+  const c = cfg(); saveSettings();
+  if (!/^https?:\/\//i.test(c.apiBase)) { say('apiStatus', 'API 地址要以 http(s):// 开头', 'bad'); return; }
+  say('apiStatus', c.apiKey ? '正在拉取…' : '没有填 API Key，主网接口多半会拒绝。正在尝试…');
+  apiStop = false; $('btnApi').disabled = true; $('btnApiStop').disabled = false;
+  let cursor = null, page = 0, got = 0, first = '100';
+  const seen = new Set(), label = `API ${c.apiPath}${c.apiParams ? '?' + c.apiParams : ''}`;
+  try {
+    while (!apiStop) {
+      const u = new URL(c.apiBase.replace(/\/+$/, '') + '/' + c.apiPath.replace(/^\/+/, ''));
+      if (first) u.searchParams.set('first', first);
+      for (const [k, v] of new URLSearchParams(c.apiParams)) u.searchParams.set(k, v);
+      if (cursor) u.searchParams.set('after', cursor);
+      const url = c.apiProxy ? (c.apiProxy.includes('{url}') ? c.apiProxy.replace('{url}', encodeURIComponent(u.toString())) : c.apiProxy + u) : u.toString();
+      let r;
+      try { r = await fetch(url, {headers: c.apiKey ? {'x-api-key': c.apiKey} : {}}); }
+      catch { throw new Error('请求被浏览器拦截或网络不通（多半是跨域 CORS 限制）。可以在「跨域代理」里填你自己的代理，或改用右边的文件导入。'); }
+      const text = await r.text();
+      if ((r.status === 400 || r.status === 422) && first && !page) { first = ''; log('接口不接受 first=100，改用默认分页大小'); continue; }
+      if (!r.ok) throw new Error(`HTTP ${r.status}：${text.slice(0, 160)}`);
+      let j; try { j = JSON.parse(text); } catch { throw new Error('返回的不是 JSON：' + text.slice(0, 120)); }
+      if (j && j.success === false) throw new Error(j.message || j.error || '接口返回 success=false');
+      const {list, next} = pageOf(j);
+      got += addPts(list); page++;
+      say('apiStatus', `已拉取 ${page} 页，${fmtInt(got)} 条记录…`);
+      if (page % 5 === 0) { savePts(); render(); }
+      if (!next || !list.length || seen.has(next)) break;
+      seen.add(next); cursor = next;
+      await sleep(300);
+    }
+    if (got) { PSRC.unshift({label, n: got, at: Date.now()}); PSRC = PSRC.slice(0, 6); }
+    savePts(); render();
+    say('apiStatus', `完成：${page} 页，${fmtInt(got)} 条记录${apiStop ? '（已手动停止）' : ''}。`, got ? 'ok' : 'bad');
+  } catch (e) {
+    if (got) { PSRC.unshift({label, n: got, at: Date.now()}); PSRC = PSRC.slice(0, 6); }
+    savePts(); render(); say('apiStatus', `拉取失败（已拿到 ${fmtInt(got)} 条）：${e.message}`, 'bad');
+  } finally { $('btnApi').disabled = false; $('btnApiStop').disabled = true; }
+}
+
+/* ---------- 领取地址表 ---------- */
+let view = 'got', sortK = 'amt', sortD = -1, page = 0, Q = '';
+const PS = 50, opened = new Set();
+const ratio = r => r.n && r.p && r.p.points > 0 && st && st.meta ? toNum(r.total, st.meta.decimals) / r.p.points : null;
+const fmtRatio = x => x == null ? '—' : x >= 100 ? x.toFixed(1) : x >= 1 ? x.toFixed(3) : x.toPrecision(3);
+function rowsAll() {
+  let rows = view === 'got'
+    ? [...AGG.values()].map(r => ({...r, p: PTS.get(r.addr)}))
+    : [...PTS.values()].filter(p => !AGG.has(p.addr)).map(p => ({addr: p.addr, total: 0n, n: 0, last: 0, tx: '', ts: 0, items: [], p}));
+  if (Q) { const q = Q.toLowerCase(); rows = rows.filter(r => r.addr.includes(q) || (r.p && r.p.name || '').toLowerCase().includes(q)); }
+  const key = {amt: r => r.total, pts: r => r.p?.points ?? -1, rank: r => r.p?.rank ?? Infinity, last: r => r.last, n: r => r.n, ratio: r => ratio(r) ?? -1}[sortK];
+  rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortD || (a.addr < b.addr ? -1 : 1); });
+  return rows;
+}
+function emptyMsg() {
+  if (view === 'miss' && !PTS.size) return '先在下方「S1 积分与用户名」里拉取或导入名单，才能看到谁还没领取。';
+  if (Q) return isAddr(Q) ? `没找到这个地址。${view === 'got' ? '如果刚领取，等几秒后点「同步链上数据」。' : ''}` : '没有匹配的地址或用户名。';
+  if (!st || !st.meta) return busy ? '正在同步链上数据…' : '还没有链上数据，点上方「同步链上数据」。';
+  return view === 'got' ? '扫描范围内还没有领取记录。' : '名单里的人都已经收到发放了。';
+}
+function renderTable() {
+  const rows = rowsAll(), pages = Math.max(1, Math.ceil(rows.length / PS));
+  page = Math.min(page, pages - 1);
+  const dec = st?.meta?.decimals ?? 18, sym = st?.meta?.symbol || 'PREDICT';
+  $('thAmt').textContent = `已领取 ${sym}`;
+  $('tb').innerHTML = rows.slice(page * PS, page * PS + PS).map((r, i) => {
+    const p = r.p, open = opened.has(r.addr);
+    const main = `<tr>
+<td class="num" data-l="#">${page * PS + i + 1}</td>
+<td data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}">${shortA(r.addr)}</a></td>
+<td class="nm" data-l="用户名">${p && p.name ? esc(p.name) : '<span class="muted">—</span>'}</td>
+<td class="num" data-l="S1 积分">${p && p.points != null ? nf2.format(p.points) : '—'}</td>
+<td class="num" data-l="排名">${p && p.rank != null ? fmtInt(p.rank) : '—'}</td>
+<td class="num" data-l="已领取">${r.n ? units(r.total, dec) : '<span class="muted">未领取</span>'}</td>
+<td class="num" data-l="次数">${r.n ? `<button class="lnk" data-x="${r.addr}" aria-expanded="${open}">${r.n} 笔 ${open ? '▴' : '▾'}</button>` : '—'}</td>
+<td data-l="最近领取">${r.n ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : '—'}</td>
+<td class="num" data-l="到账/积分">${fmtRatio(ratio(r))}</td></tr>`;
+    return main + (open && r.n ? `<tr class="det"><td colspan="9"><div class="det-in">${r.items.map(t => `<div><span>${bjFull(t[5] || tsOf(t[0]))}</span><b>${units(big(t[4]), dec)} ${esc(sym)}</b><a class="mono" href="${scan$('tx', t[1])}" target="_blank" rel="noopener">${t[1].slice(0, 12)}…</a><span class="muted">区块 ${fmtInt(t[0])}</span></div>`).join('')}</div></td></tr>` : '');
+  }).join('') || `<tr><td colspan="9" class="empty">${esc(emptyMsg())}</td></tr>`;
+  $('pinfo').textContent = `第 ${page + 1} / ${pages} 页 · 共 ${fmtInt(rows.length)} 条`;
+  $('prev').disabled = page <= 0; $('next').disabled = page >= pages - 1;
+}
+function exportCSV() {
+  const rows = rowsAll(), dec = st?.meta?.decimals ?? 18;
+  const q = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const safe = v => /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+  const lines = [['地址', '用户名', 'S1积分', '排名', '已领取数量', '领取次数', '最近领取时间(北京时间)', '最近领取交易'].join(',')]
+    .concat(rows.map(r => [r.addr, safe(r.p?.name || ''), r.p?.points ?? '', r.p?.rank ?? '', r.n ? units(r.total, dec, 6).replace(/,/g, '') : '0', r.n, r.n ? bjFull(lastTs(r)) : '', r.tx].map(q).join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}));
+  a.download = `predict-airdrop-${view === 'got' ? 'claimed' : 'unclaimed'}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+/* ---------- 事件 ---------- */
+$('btnSync').onclick = () => sync();
+$('btnStop').onclick = () => { stopReq = true; status('正在停止…'); };
+$('f_autoRefresh').onchange = () => { saveSettings(); schedule(); };
+$('btnSave').onclick = () => { saveSettings(); sync(); };
+$('btnReset').onclick = async () => { if (busy) return; if (st) await idb.del(st.key); st = null; AGG = new Map(); SUM = null; ls.set(RK, {}); render(); sync(); };
+$('f_exclude').onchange = () => { saveSettings(); render(); };
+$('f_s1Total').onchange = () => { saveSettings(); render(); };
+$('q').oninput = e => { Q = e.target.value.trim(); page = 0; renderTable(); };
+$('vGot').onclick = () => { view = 'got'; page = 0; $('vGot').classList.add('on'); $('vMiss').classList.remove('on'); renderTable(); };
+$('vMiss').onclick = () => { view = 'miss'; page = 0; $('vMiss').classList.add('on'); $('vGot').classList.remove('on'); if (sortK === 'amt' || sortK === 'last' || sortK === 'n' || sortK === 'ratio') { sortK = 'pts'; sortD = -1; $('sort').value = 'pts'; $('dir').textContent = '↓ 降序'; } renderTable(); };
+$('sort').onchange = e => { sortK = e.target.value; sortD = sortK === 'rank' ? 1 : -1; $('dir').textContent = sortD < 0 ? '↓ 降序' : '↑ 升序'; page = 0; renderTable(); };
+$('dir').onclick = () => { sortD = -sortD; $('dir').textContent = sortD < 0 ? '↓ 降序' : '↑ 升序'; page = 0; renderTable(); };
+$('prev').onclick = () => { page--; renderTable(); $('list').scrollIntoView({block: 'start'}); };
+$('next').onclick = () => { page++; renderTable(); $('list').scrollIntoView({block: 'start'}); };
+$('tb').onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; const a = b.dataset.x; opened.has(a) ? opened.delete(a) : opened.add(a); renderTable(); };
+$('csv').onclick = exportCSV;
+$('btnApi').onclick = fetchApi;
+$('btnApiStop').onclick = () => { apiStop = true; };
+for (const id of ['f_apiBase', 'f_apiPath', 'f_apiParams', 'f_apiProxy', 'f_apiKey', 'f_rememberKey']) $(id).addEventListener('change', saveSettings);
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { importText(await f.text(), `文件 ${f.name}`); } catch (err) { say('ptsStatus', '读取文件失败：' + err.message, 'bad'); } e.target.value = ''; };
+$('btnPaste').onclick = () => { if ($('paste').value.trim()) importText($('paste').value, '粘贴内容'); };
+$('btnClearPts').onclick = () => { PTS = new Map(); PSRC = []; savePts(); render(); say('ptsStatus', '已清空积分数据', 'ok'); };
+const chartRO = new ResizeObserver(() => drawChart());
+chartRO.observe($('chart'));
+
+/* ---------- 启动：先显示本机缓存，再增量同步 ---------- */
+(async () => {
+  loadSettings();
+  await loadPts();
+  const c = cfg(), D = dists(c), ref = ls.get(RK, {})[D.join(',') + '|' + c.refTx.toLowerCase()];
+  const token = (c.token || (ref && ref.token) || '').toLowerCase();
+  if (token && D.length) { const s = await idb.get(`st|${token}|${D.join(',')}`); if (s && s.v === 1) { useState(s); st.ref = ref && ref.token === token ? ref : null; } }
+  render();
+  sync();
+})();
+})();
+</script>
+</body>
+</html>

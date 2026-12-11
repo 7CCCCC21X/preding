@@ -1,0 +1,68 @@
+# PREDICT S1 空投领取进度（单网页）
+
+一个 `index.html`，打开就能用：从 BSC 链上统计发放地址的 PREDICT 发放进度，列出所有领取地址，并按地址匹配 S1 积分和用户名。不需要后端，不需要安装。
+
+## 怎么用
+
+1. 下载 `index.html`，用浏览器直接打开（Chrome、Edge、Safari、Firefox 都行），或者开启 GitHub Pages 后用网址访问。
+2. 页面会自动完成：读取参考交易 → 识别代币合约 → 从起始时间开始扫描发放地址的 Transfer 事件 → 读取余额并对账。
+3. 数据缓存在本机浏览器里，之后再打开只增量扫描新区块；勾选「每分钟自动刷新」可以一直盯着进度。
+
+## 页面上有什么
+
+- **发放进度**：已发放 / 地址总额（已发放 + 剩余），以及占 S1 总额 7,000 万的比例
+- **累计发放曲线**（北京时间）
+- **统计**：累计发放、地址剩余、领取地址（去重）、批量发放交易数、代币转账笔数、最近一笔发放
+- **对账**：扫描范围内「转入 − 转出 = 余额」，不一致时说明可能的原因
+- **领取地址表**：地址、用户名、S1 积分、排名、已领取数量、次数（可展开每一笔交易）、最近领取时间、到账/积分；支持搜索、排序、分页、导出 CSV
+- **名单中未领取**：载入积分名单后，列出名单里还没收到发放的地址
+
+## S1 积分和用户名从哪来
+
+链上只有地址，积分和用户名要用下面两种方式之一载入：
+
+1. **Predict 官方 API**：在「S1 积分与用户名」里填你的 API Key（predict.fun 开发者后台或官方 Discord 申请）。默认请求 `https://api.predict.fun/v1/leaderboard`（返回字段 `rank`、`totalPoints`、`name`、`address`），按 `cursor` 自动翻页，请求头 `x-api-key`。
+   - 官方文档没写这个排行榜按赛季筛选的参数。如果它返回的是当前赛季（S2）的积分，可以在「附加查询参数」里试 `season=1`，或者改用文件导入。
+   - 如果提示请求被浏览器拦截（跨域 CORS），部署一个自己的转发（示例见下），把地址填到「跨域代理」，比如 `https://你的-worker.workers.dev/?url={url}`。
+2. **导入名单文件**：CSV / TSV / JSON。表头用 `address`/`地址`、`name`/`用户名`、`points`/`积分`、`rank`/`排名`；没有表头时按内容自动识别。
+
+匹配规则：按地址精确匹配（不区分大小写）。如果领取空投的地址和 Predict 账户地址不是同一个，就匹配不上。
+
+### 跨域转发示例（Cloudflare Worker，只转发到 api.predict.fun）
+
+```js
+export default {
+  async fetch(req) {
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'x-api-key',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS'
+    };
+    if (req.method === 'OPTIONS') return new Response(null, {headers: cors});
+    const target = new URL(req.url).searchParams.get('url') || '';
+    if (!target.startsWith('https://api.predict.fun/')) return new Response('forbidden', {status: 403, headers: cors});
+    const r = await fetch(target, {headers: {'x-api-key': req.headers.get('x-api-key') || ''}});
+    return new Response(r.body, {status: r.status, headers: {...cors, 'content-type': r.headers.get('content-type') || 'application/json'}});
+  }
+};
+```
+
+API Key 会经过这个转发，所以只用你自己部署的。
+
+## 设置（页面底部）
+
+| 项目 | 默认值 | 说明 |
+| --- | --- | --- |
+| 发放地址 | `0xe663b1071841c6997b9A4Ecaeb6BF16df0a22E44` | 可以填多个，逗号或换行分隔 |
+| 参考交易 | `0x00bc6f8b…6c9b` | 用来自动识别代币合约，也可以直接填代币合约 |
+| 扫描起始时间 | 2026-12-11 00:00（北京时间） | 早于 TGE；也可以直接填起始区块 |
+| RPC 节点 | 几个公共 BSC 节点 | 自动测速、失败切换、自动调整每次查询的区块跨度 |
+| 排除地址 | 空 | 转给这些地址的不算发放 |
+| S1 空投总额 | 70,000,000 | 用来算「占 S1 总额」的比例 |
+
+公共节点不稳定、被墙或裁剪了历史日志时，换成你自己的节点（NodeReal、Ankr、QuickNode 等，需要支持跨域、`eth_getLogs`，并保留历史数据）。同步日志里能看到每个节点的情况。
+
+## 说明
+
+- 非官方工具。数据只缓存在本机浏览器（IndexedDB、localStorage），不会上传。
+- 数字以链上数据为准。S1 还有币安 Alpha 入账和分期发放，单看一个发放地址不代表全站的领取率。
