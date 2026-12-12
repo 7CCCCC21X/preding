@@ -28,7 +28,7 @@ import {fileURLToPath} from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const E = process.env;
-const PUBLIC_RPCS = ['https://bsc-rpc.publicnode.com', 'https://bsc.drpc.org', 'https://binance.llamarpc.com', 'https://1rpc.io/bnb', 'https://bsc-dataseed.bnbchain.org'];
+const PUBLIC_RPCS = ['https://bsc-rpc.publicnode.com', 'https://bsc.drpc.org', 'https://bsc-dataseed.bnbchain.org'];
 const words = v => String(v || '').split(/[\s,]+/).filter(Boolean);
 // 默认设置读自 index.html 的 DEF（读不到时用这里写的值）
 const PAGE_DEF = ((await readFile(path.join(ROOT, 'index.html'), 'utf8').catch(() => '')).match(/const DEF = \{([\s\S]*?)\n\};/) || [])[1] || '';
@@ -107,7 +107,9 @@ function fail(ep, e) { ep.fails++; if (ep.fails >= 5 && ep.ok && usable(ep.logs)
 async function rpc(method, params, o = {}) {
   let last; const n = o.tries || Math.max(3, usable(o.logs).length + 1);
   for (let i = 0; i < n; i++) {
-    const ep = pick(o.logs);
+    // 单次请求先发给最快的节点（检测节点后 EPS 按延迟排好了），出错或没数据再换下一个
+    const u = usable(o.logs); if (!u.length) pick(o.logs);
+    const ep = u[i % u.length];
     try {
       const r = await call(ep, method, params, o.timeout);
       if (r == null && o.need) { last = new Error(`${host(ep.url)} 没有返回数据`); continue; }
@@ -116,23 +118,29 @@ async function rpc(method, params, o = {}) {
   }
   throw last;
 }
-const isNoLogs = e => e.code === -32601 || /not (supported|available|allowed|whitelisted|enabled)|does not exist|method not found|unsupported method|disabled/i.test(e.message);
-const isRange = e => !!e.timeout || e.status === 413 || (/range|too (large|wide|big|many)|more than|exceed|limit|max(imum)? |result window|response size|too much|10000|timeout|timed out/i.test(e.message) && !/rate.?limit|per second|too many requests|credits|quota|429/i.test(e.message));
+const isRate = e => e.status === 429 || /rate.?limit|per second|too many requests|credits|quota|429/i.test(e.message);
+// 「ranges over 100 blocks are not supported」是范围限制，不是不支持
+const isNoLogs = e => e.code === -32601 || (/not (supported|available|allowed|whitelisted|enabled)|does not exist|method not found|unsupported method|disabled/i.test(e.message) && !/range|blocks/i.test(e.message));
+const isRange = e => !!e.timeout || e.status === 413 || (/range|too (large|wide|big|many)|more than|exceed|limit|max(imum)? |result window|response size|too much|10000|timeout|timed out/i.test(e.message) && !isRate(e));
+// 节点在报错里写了每次最多查多少块（「max block range 10000」「ranges over 100 blocks」「limited to 0 - 50 blocks range」）时直接用这个数
+const rangeCap = (e, size) => { const m = String(e.message).match(/(?:range|blocks?)\D{0,24}?(\d[\d,]{1,8})|(\d[\d,]{1,8})\s*blocks?/i); const n = m ? parseInt((m[1] || m[2]).replace(/,/g, ''), 10) : 0; return n >= MINC && n < size ? n : 0; };
 
 async function probe() {
+  for (const ep of EPS) ep.probed = false;
   await Promise.all(EPS.map(async ep => {
     const wait = [800, 1500, 3000, 5000];
     for (let a = 0; ; a++) {
       const t0 = performance.now();
       try {
         const [id, bn] = await Promise.all([call(ep, 'eth_chainId', [], 12000), call(ep, 'eth_blockNumber', [], 12000)]);
-        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true; ep.err = null;
+        ep.lat = performance.now() - t0; ep.head = parseInt(bn, 16); ep.ok = true; ep.err = null; ep.probed = true;
         if (parseInt(id, 16) !== 56) { ep.ok = false; log(`${host(ep.url)}：chainId ${parseInt(id, 16)} 不是 BSC 主网，忽略`); }
         return;
       } catch (e) {
-        // 限流（429）、5xx 这类临时错误多试几次；连不上、超时就不再等
+        // 限流、服务器临时出错（5xx、408）多试几次；连不上、超时不再等。已经有节点能用时最多再试一次
         ep.ok = false; ep.err = e;
-        if (e.net || a >= wait.length) { log(`${host(ep.url)}：${e.message}`); return; }
+        const again = !e.net && a < wait.length && (isRate(e) || e.status >= 500 || e.status === 408) && !(a >= 1 && EPS.some(x => x.probed && x.ok));
+        if (!again) { log(`${host(ep.url)}：${e.message.slice(0, 160)}`); return; }
         await sleep(wait[a]);
       }
     }
@@ -256,11 +264,18 @@ function ingest(o, i) {
 async function probeLogs() {
   const r = S.ref, f = {address: S.token, fromBlock: hex(r.block), toBlock: hex(r.block), topics: [TRANSFER, S.dists.map(topic)]};
   await Promise.all(usable(true).map(async ep => {
-    try {
-      const x = await call(ep, 'eth_getLogs', [f], 20000);
-      if (!Array.isArray(x) || !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
-    } catch (e) {
-      if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs`); } else log(`${host(ep.url)}：日志探测出错（${e.message}）`);
+    for (let a = 0; a < 2; a++) {
+      try {
+        const x = await call(ep, 'eth_getLogs', [f], 20000);
+        if (!Array.isArray(x) || !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
+        return;
+      } catch (e) {
+        if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs`); return; }
+        if (isRate(e)) { log(`${host(ep.url)}：日志探测被限流（${e.message.slice(0, 80)}），扫描时再看`); return; }
+        // 连一个区块的日志都查不了（如「limit exceeded」、只保留最近几百块）：不用于扫描
+        if (a) { ep.logs = false; log(`${host(ep.url)}：查不了参考交易所在区块的日志（${e.message.slice(0, 100)}），不用于扫描`); return; }
+        await sleep(1000);
+      }
     }
   }));
   if (!usable(true).length) throw new Error('没有能查到历史日志的 RPC 节点：请在 BSC_RPC 里配一个支持 eth_getLogs、保留历史数据的节点');
@@ -291,9 +306,11 @@ async function scan(from, to) {
         if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs（${e.message}）`); continue; }
         if (size > MINC && isRange(e)) {
           stack.pop();
-          ep.bad = Math.min(ep.bad, size); ep.chunk = Math.max(MINC, Math.floor(size / 2));
+          // 同一个节点上并发的请求晚回来的失败不能把块数调大
+          const cap = rangeCap(e, size), was = ep.chunk;
+          ep.bad = Math.min(ep.bad, cap ? cap + 1 : size); ep.chunk = Math.max(MINC, Math.min(ep.chunk, cap || Math.floor(size / 2)));
           const m = r[0] + Math.floor(size / 2); stack.push([m, r[1]], [r[0], m - 1]);
-          log(`${host(ep.url)}：一次查 ${fmtInt(size)} 块被拒（${e.message.slice(0, 60)}），改为每次 ${fmtInt(ep.chunk)} 块`);
+          if (ep.chunk < was) log(`${host(ep.url)}：一次查 ${fmtInt(size)} 块被拒（${e.message.slice(0, 60)}），改为每次 ${fmtInt(ep.chunk)} 块`);
           continue;
         }
         streak++; fail(ep, e);
