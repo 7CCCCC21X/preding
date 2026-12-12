@@ -366,22 +366,24 @@ async function multi(calls, size = 400, par = 3) {
 const w256 = (x, i = 0) => x && x.length >= 66 + 64 * i ? BigInt('0x' + x.slice(2 + 64 * i, 66 + 64 * i)) : null;
 const tokAmt = (v, dec) => dec > 6 ? Number(v / 10n ** BigInt(dec - 6)) / 1e6 : Number(v) / 10 ** dec;
 // 领取地址现在还剩多少：余额封顶到领到的数量（后来又买进的不算）；剩不到领到的 1% 算基本转空
+// bp：没转空的地址还剩领到的万分之几（10000 = 没动），网页按它给每个地址标「领后动向」；不在里面的算基本转空。upTo：查的是扫到哪个区块为止的领取
 async function checkHold() {
-  const token = S.token, at = Math.floor(Date.now() / 1000), agg = new Map();
+  const token = S.token, at = Math.floor(Date.now() / 1000), upTo = S.scannedTo, agg = new Map();
   for (const t of S.out) agg.set(t[3], (agg.get(t[3]) || 0n) + big(t[4]));
   const rows = [...agg].map(([addr, total]) => ({addr, total}));
   const block = parseInt(await rpc('eth_blockNumber', []), 16);
   const res = await multi(rows.map(r => [token, SEL.balanceOf + a64(r.addr)]));
   let recv = 0n, held = 0n, keep = 0, part = 0, gone = 0;
-  const bal = new Map();
+  const bal = new Map(), bp = {};
   rows.forEach((r, i) => {
     const b = w256(res[i]); if (b == null) return;
     bal.set(r.addr, b); recv += r.total; held += b < r.total ? b : r.total;
     if (b >= r.total) keep++; else if (b * 100n <= r.total) gone++; else part++;
+    if (b * 100n > r.total) bp[r.addr] = b >= r.total ? 10000 : Number(b * 10000n / r.total);
   });
   if (!bal.size) throw new Error('一个余额也没查到');
   const top = rows.filter(r => bal.has(r.addr)).sort((x, y) => (y.total > x.total) - (y.total < x.total)).slice(0, 50).map(r => [r.addr, bal.get(r.addr).toString(), r.total.toString()]);
-  return {token, at, block, n: bal.size, recv: recv.toString(), held: held.toString(), keep, part, gone, top};
+  return {token, at, block, upTo, n: bal.size, recv: recv.toString(), held: held.toString(), keep, part, gone, top, bp};
 }
 // 价格：PancakeSwap V3 / Uniswap V3（各档手续费）和 PancakeSwap V2 上和稳定币配对的池子，取稳定币最多的那个
 const STABLES = [['USDT', '0x55d398326f99059ff775485246999027b3197955'], ['USDC', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'], ['USD1', '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d'], ['FDUSD', '0xc5f0f7b66764f6ec8c8dff7ba683102295e16409']];
@@ -434,7 +436,7 @@ function pack(s) {
     cfg: {distributor: C.distributor, refTx: C.refTx, token: C.token, startTime: C.startTime, startBlock: C.startBlock},
     dists: s.dists, refTx: C.refTx, token: s.token, spec: s.spec, ref: s.ref, meta: s.meta, start: s.start, scannedTo: s.scannedTo,
     balance: s.balance, balBlock: s.balBlock, anchors: ANCH, txs, out, inn: s.inn.map(t => [t[0], t[1], t[2], t[3], big(t[4]).toString()]),
-    hold: s.hold || null, price: s.price || null};
+    hold: s.hold || null, price: s.price || null, wm: String(E.SHARE_WATERMARK || '').trim().slice(0, 40)};
 }
 function unpack(j) {
   ANCH = j.anchors || [];
