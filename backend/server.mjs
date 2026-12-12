@@ -13,6 +13,7 @@
 //                   没挂 Volume 时用 site/，这时每次重新部署都要从头扫描
 //   UPDATE_MINUTES  多久更新一次，默认 5 分钟
 //   DEADLINE_MIN    一次最多扫描多少分钟，默认 5；没扫完的几秒后接着扫
+//   HOLD_MINUTES    多久查一次领取地址的余额和链上价格（网页「链上速报」用），默认 10；填 0 不查
 //   其余变量（BSC_RPC、PREDICT_API_KEY 等）原样交给 update.mjs，见它开头的说明
 import http from 'node:http';
 import {spawn} from 'node:child_process';

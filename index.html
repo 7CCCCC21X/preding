@@ -165,6 +165,21 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);fon
 .enote.warn{color:var(--warn)}
 @media (max-width:760px){.est{grid-template-columns:1fr}}
 .recon.ok{color:var(--ok)}.recon.warn{color:var(--warn)}
+/* 链上速报 */
+.brief{border:1px solid var(--line);border-radius:12px;padding:14px 16px 6px;margin:16px 0 0}
+.bhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 6px}
+.bhead h3{margin:0;font-size:17px}
+.bhead .muted{font-size:13px}
+.bact{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.bgrid{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:0 16px;margin:0}
+.bgrid dt,.bgrid dd{margin:0;padding:9px 0;border-top:1px solid var(--line)}
+.bgrid dt{color:var(--muted);font-size:14px;line-height:1.6}
+.bgrid dd{font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums}
+.bgrid dd .sub{display:block;color:var(--muted);font-size:13px;line-height:1.55;margin-top:2px}
+.bgrid .dot{color:var(--muted);padding:0 .4em}
+.hd{display:inline-block;font-size:12px;font-weight:600;line-height:20px;padding:0 8px;border-radius:99px;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.hd.keep{background:var(--okbg);color:var(--ok)}.hd.part{background:var(--warnbg);color:var(--warn)}
+@media (max-width:600px){.bgrid{grid-template-columns:1fr}.bgrid dt{padding-bottom:0}.bgrid dd{border-top:0;padding-top:2px}.bact{margin-left:0}}
 #hourly{margin-top:12px}
 .hours{max-width:860px;font-size:14px}.hours td{padding:5px 10px}
 .hours td.hb{width:28%;padding-inline:2px 14px}
@@ -321,7 +336,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
       <div class="actions">
         <button id="btnSync" type="button">同步链上数据</button>
         <button id="btnStop" type="button" hidden>停止</button>
-        <button id="btnCopy" type="button" disabled title="复制一段进度文字，方便发到群里">复制进度文字</button>
+        <button id="btnCopy" type="button" disabled title="复制链上速报，方便发到群里">复制速报</button>
         <label class="chk"><input type="checkbox" id="f_autoRefresh"> 每分钟自动刷新</label>
       </div>
       <p class="status" id="status" role="status">准备中…</p>
@@ -343,6 +358,11 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   </div>
   <div class="wrap">
     <p class="recon" id="recon"></p>
+    <div class="brief" id="brief" hidden>
+      <div class="bhead"><h3>链上速报</h3><span class="muted" id="bAsOf"></span>
+        <span class="bact"><button type="button" class="lnk" id="btnHold">刷新余额和价格</button><button type="button" class="primary" id="btnBrief">复制速报</button></span></div>
+      <dl class="bgrid" id="bGrid"></dl>
+    </div>
     <div class="est" id="est" hidden>
       <div class="ecard" id="lkCard">
         <h3>锁仓比例推算（按金额）</h3>
@@ -456,6 +476,10 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
         <label>参考交易哈希（用来自动识别代币合约）<input id="f_refTx" autocomplete="off"></label>
         <label>代币合约（留空则从参考交易识别）<input id="f_token" placeholder="自动识别" autocomplete="off"></label>
         <label>S1 空投总额（枚）<input id="f_s1Total" inputmode="numeric"></label>
+        <label>代币总量（枚）<input id="f_supply" inputmode="numeric"></label>
+        <label>TGE 初始流通（枚）<input id="f_circ" inputmode="numeric"></label>
+        <label>领取期（天，从第一笔发放算起；据报道 30 天）<input id="f_claimDays" inputmode="decimal"></label>
+        <label>PREDICT 价格（USDT，留空按链上池子价格）<input id="f_price" inputmode="decimal" placeholder="自动" autocomplete="off"></label>
         <label>扫描起始时间（北京时间）<input id="f_startTime" type="datetime-local"></label>
         <label>或起始区块（填了就优先用它）<input id="f_startBlock" inputmode="numeric" placeholder="按起始时间自动定位"></label>
         <label>RPC 节点（每行一个，需支持跨域和 eth_getLogs）<textarea id="f_rpcs" rows="5"></textarea></label>
@@ -500,6 +524,10 @@ const DEF = {
   startTime: '2026-12-11T00:00',
   startBlock: '',
   s1Total: '70000000',
+  supply: '1000000000',
+  circ: '160000000',
+  claimDays: '30',
+  price: '',
   topN: '100',
   rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc.drpc.org', 'https://bsc-dataseed.bnbchain.org'].join('\n'),
   exclude: '',
@@ -921,7 +949,7 @@ async function sync() {
     const rpcErr = /RPC|节点|eth_getLogs/.test(e.message);
     if (SNAP && st && st.key === SNAP.key && st.meta && st.scannedTo != null) status(`正在显示后台数据（区块 ${fmtInt(st.scannedTo)}，北京时间 ${bjFull(tsOf(st.scannedTo))}）。浏览器${rpcErr ? '连不上 RPC 节点' : '补查最新区块时出错'}，之后的区块等后台下次更新（大约每 ${SNAP.every} 分钟）。`, 'warn');
     else { status('同步失败：' + e.message, 'bad'); if (rpcErr) $('settings').open = true; }
-  } finally { busy = false; noSnapOnce = false; setBusy(false); render(); schedule(); }
+  } finally { busy = false; noSnapOnce = false; setBusy(false); render(); schedule(); if (syncOk) refreshHold(); }
 }
 
 /* ---------- 后台数据：后台定时生成的 data.json / points.json ---------- */
@@ -958,6 +986,8 @@ async function loadSnapshot(force) {
   const D = dists(c), dk = D.join(','), spec = c.startBlock || c.startTime;
   if (dk !== j.dists.join(',') || spec !== j.spec) return false;
   SNAP = {key: `st|${j.token}|${dk}`, at: j.generatedAt, block: j.scannedTo, every: j.every > 0 ? j.every : 10};
+  if (j.hold && j.hold.token === j.token) XH = j.hold;
+  if (j.price && j.price.token === j.token) XP = j.price;
   if (j.ref) { const refs = ls.get(RK, {}); refs[dk + '|' + c.refTx.toLowerCase()] = j.ref; ls.set(RK, refs); }
   const key = `st|${j.token}|${dk}`;
   if (!st || st.key !== key) { const s = await idb.get(key); if (s && s.v === 1) useState(s); }
@@ -1159,7 +1189,8 @@ function renderTop10() {
   const dec = st.meta.decimals, cmp = (x, y) => (y > x) - (y < x);
   const top = [...AGG.values()].sort((a, b) => cmp(a.total, b.total) || (a.addr < b.addr ? -1 : 1)).slice(0, 10);
   $('t10hint').textContent = '一个收款地址可能收到好几个账号的空投，所以逐笔列出' + (MM ? '，每一笔后面是金额对上的账号。' : ppK() ? '。≈ 后面是按「单笔到账 ÷ 系数」推算的 S1 积分，载入积分名单后显示对上的账号。' : '。');
-  $('t10').innerHTML = top.map((r, i) => `<li><span class="r">${i + 1}</span>${addrA(r.addr)}<span class="s">${units(r.total, dec)}</span><span class="n">${r.n} 笔</span><div class="chips">${chipsHTML(r.items, dec, 6)}</div></li>`).join('');
+  const H = holdNow();
+  $('t10').innerHTML = top.map((r, i) => `<li><span class="r">${i + 1}</span>${addrA(r.addr)}<span class="s">${units(r.total, dec)}</span><span class="n">${r.n} 笔</span><div class="chips">${holdTag(H, r.addr, dec)}${chipsHTML(r.items, dec, 6)}</div></li>`).join('');
 }
 const lastTs = r => r.ts || tsOf(r.last);
 const progPct = () => SUM && SUM.funded != null && SUM.funded > 0n ? pctOf(SUM.dist, SUM.funded) : null;
@@ -1181,7 +1212,7 @@ function render() {
   for (const o of $('sort').options) o.hidden = o.disabled = !hasP && ['pts', 'rank', 'ratio'].includes(o.value);   // iOS 不认 hidden 的选项，一并禁用
   TOP = topList(); $('vTop').textContent = `积分前 ${fmtInt(TOP.n)} 名`;
   if (!hasP) { if (view !== 'got') markView('got'); if (['pts', 'rank', 'ratio'].includes(sortK)) { sortK = 'amt'; sortD = -1; $('sort').value = 'amt'; $('dir').textContent = '↓ 降序'; } }
-  if (!st || !st.meta) { blank(); renderEst(); renderTable(); renderTop10(); drawChart(); renderHours(); renderFind(); return; }
+  if (!st || !st.meta) { blank(); renderEst(); renderBrief(); renderTable(); renderTop10(); drawChart(); renderHours(); renderFind(); return; }
   const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg(), p = progPct();
   $('meta').innerHTML = `<span class="nw">发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')}</span> · <span class="nw">代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span></span>`;
   for (const e of document.querySelectorAll('.sym')) e.textContent = sym;
@@ -1211,7 +1242,7 @@ function render() {
     el.title = `按最新区块时间 ${bj(S.now)} 往前算`;
   });
   $('btnCopy').disabled = st.scannedTo == null;
-  renderRecon(dec, sym); renderEst();
+  renderRecon(dec, sym); renderEst(); renderBrief();
   if (st.ref) $('refInfo').innerHTML = `参考交易在区块 ${fmtInt(st.ref.block)}，含 ${st.ref.n} 笔 ${esc(sym)} 转出，合计 ${units(BigInt(st.ref.sum), dec)}，收款地址 ${st.ref.to} 个。代币合约 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener" class="mono">${st.token}</a>，扫描起点区块 ${fmtInt(st.start)}。`;
   drawChart(); renderTable(); renderTop10(); renderHours(); renderFind();
 }
@@ -1735,6 +1766,200 @@ function renderEst() {
 <ul class="elg"><li class="a">已领取 ${fmtInt(T.a)}</li>${T.q ? `<li class="q">待确认 ${fmtInt(T.q)}</li>` : ''}<li>未对上 ${fmtInt(T.no)}</li></ul>
 ${MM && MM.bad ? '<p class="enote warn">⚠ 系数可能不对，或名单不是 S1 的积分，这里的结果不可靠（见下方「按单笔到账反查账号」）。</p>' : ''}<p class="enote">${T.N > T.size ? `名单里只有 ${fmtInt(T.size)} 人，按全部 ${fmtInt(T.size)} 人算。` : ''}${how}；没对上的可能选了锁仓、还没领，或走了其他渠道。按积分算，这 ${fmtInt(T.n)} 人里锁仓最多 ${pcAB(T.ptot - T.pa, T.ptot)}。<a href="#list" data-view="top">在列表里看这 ${fmtInt(T.n)} 个账号</a></p>`;
 }
+/* ---------- 链上速报：口径换算、作废的 65%、领后动向、美元估值、锁仓对比、筹码分布、时间进度 ---------- */
+// Multicall3（BSC 上和以太坊同一个地址）：一次 eth_call 查几百个余额，每一项都允许失败
+const MC3 = '0xca11bde05977b3631167028862be2a173976ca11';
+const h64 = n => n.toString(16).padStart(64, '0'), a64 = a => a.slice(2).toLowerCase().padStart(64, '0');
+function mcEnc(calls) {
+  const heads = [], tails = []; let off = calls.length * 32;
+  for (const [to, data] of calls) {
+    const d = data.slice(2), n = d.length / 2, e = a64(to) + h64(1) + h64(96) + h64(n) + d.padEnd(Math.ceil(n / 32) * 64, '0');
+    heads.push(h64(off)); tails.push(e); off += e.length / 2;
+  }
+  return '0x82ad56cb' + h64(32) + h64(calls.length) + heads.join('') + tails.join('');
+}
+// 返回 (bool success, bytes returnData)[]：失败的一项是 null
+function mcDec(hex) {
+  const h = String(hex || '').slice(2), at = p => parseInt(h.slice(p * 2, p * 2 + 64), 16);
+  const a = at(0), n = at(a), base = a + 32, out = [];
+  for (let k = 0; k < n; k++) { const e = base + at(base + 32 * k), b = e + at(e + 32), len = at(b); out.push(at(e) === 1 ? '0x' + h.slice((b + 32) * 2, (b + 32 + len) * 2) : null); }
+  return out;
+}
+async function multi(calls, size = 400, par = 3) {
+  const parts = []; for (let i = 0; i < calls.length; i += size) parts.push(calls.slice(i, i + size));
+  const out = []; let next = 0;
+  await Promise.all(Array.from({length: Math.min(par, parts.length)}, async () => {
+    while (next < parts.length) {
+      const k = next++, d = mcDec(await rpc('eth_call', [{to: MC3, data: mcEnc(parts[k])}, 'latest'], {need: true}));
+      if (d.length !== parts[k].length) throw new Error('Multicall 返回的条数不对');
+      out[k] = d;
+    }
+  }));
+  return out.flat();
+}
+const w256 = (x, i = 0) => x && x.length >= 66 + 64 * i ? BigInt('0x' + x.slice(2 + 64 * i, 66 + 64 * i)) : null;
+// 领取地址现在还剩多少：余额封顶到领到的数量（后来又买进的不算）；剩不到领到的 1% 算基本转空
+async function checkHold() {
+  const token = st.token, rows = [...AGG.values()], at = Math.floor(Date.now() / 1000);
+  const block = parseInt(await rpc('eth_blockNumber', []), 16);
+  const res = await multi(rows.map(r => [token, SEL.balanceOf + a64(r.addr)]));
+  let recv = 0n, held = 0n, keep = 0, part = 0, gone = 0;
+  const bal = new Map();
+  rows.forEach((r, i) => {
+    const b = w256(res[i]); if (b == null) return;
+    bal.set(r.addr, b); recv += r.total; held += b < r.total ? b : r.total;
+    if (b >= r.total) keep++; else if (b * 100n <= r.total) gone++; else part++;
+  });
+  if (!bal.size) throw new Error('一个余额也没查到');
+  const top = rows.filter(r => bal.has(r.addr)).sort((x, y) => (y.total > x.total) - (y.total < x.total)).slice(0, 50).map(r => [r.addr, bal.get(r.addr).toString(), r.total.toString()]);
+  return {token, at, block, n: bal.size, recv: recv.toString(), held: held.toString(), keep, part, gone, top};
+}
+// 价格：PancakeSwap V3 / Uniswap V3（各档手续费）和 PancakeSwap V2 上和稳定币配对的池子，取稳定币最多的那个
+const STABLES = [['USDT', '0x55d398326f99059ff775485246999027b3197955'], ['USDC', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'], ['USD1', '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d'], ['FDUSD', '0xc5f0f7b66764f6ec8c8dff7ba683102295e16409']];
+const V3F = [['PancakeSwap V3', '0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865', [100, 500, 2500, 10000]], ['Uniswap V3', '0xdb1d10011ad0ff90774d0c6bb92e5c5c8b4461f7', [100, 500, 3000, 10000]]];
+const V2F = [['PancakeSwap V2', '0xca143ce32fe78f1f7019d7d551a6402fc5350c73']];
+async function dexPrice() {
+  const token = st.token, dec = st.meta.decimals, q = [];
+  for (const [sym, s] of STABLES) {
+    for (const [dex, f, fees] of V3F) for (const fee of fees) q.push({dex, sym, s, fee, c: [f, '0x1698ee82' + a64(token) + a64(s) + h64(fee)]});
+    for (const [dex, f] of V2F) q.push({dex, sym, s, fee: 2500, v2: true, c: [f, '0xe6a43905' + a64(token) + a64(s)]});
+  }
+  const r = await multi(q.map(x => x.c));
+  const P = q.map((x, i) => ({...x, pool: r[i] && r[i].length >= 66 ? '0x' + r[i].slice(-40) : ''})).filter(x => x.pool && !/^0x0{40}$/.test(x.pool));
+  if (!P.length) return null;
+  const r2 = await multi(P.flatMap(x => [[x.s, SEL.balanceOf + a64(x.pool)], [x.s, SEL.decimals], [x.pool, x.v2 ? '0x0902f1ac' : '0x3850c7bd'], [x.pool, '0x0dfe1681']]));
+  let best = null;
+  P.forEach((x, i) => {
+    const sb = w256(r2[4 * i]), sd = w256(r2[4 * i + 1]), s0 = r2[4 * i + 2], t0 = r2[4 * i + 3];
+    if (sb == null || sd == null || !s0 || !t0 || t0.length < 66) return;
+    const sdec = Number(sd), liq = tokAmt(sb, sdec), mine0 = '0x' + t0.slice(-40) === token;
+    let usd;
+    if (x.v2) { const a = w256(s0, 0), b = w256(s0, 1); if (!a || !b) return; const [rt, rs] = mine0 ? [a, b] : [b, a]; usd = tokAmt(rs, sdec) / tokAmt(rt, dec); }
+    else { const sp = w256(s0, 0); if (!sp) return; const ratio = Number(sp) ** 2 / 2 ** 192; usd = (mine0 ? ratio : 1 / ratio) * 10 ** (dec - sdec); }
+    if (!(usd > 0) || !Number.isFinite(usd)) return;
+    if (!best || liq > best.liq) best = {dex: x.dex, pair: `${st.meta.symbol}/${x.sym}`, quote: x.sym, fee: x.fee, pool: x.pool, liq, usd};
+  });
+  return best && best.liq >= 100 ? {token, at: Math.floor(Date.now() / 1000), ...best} : null;
+}
+// 后台数据带的（XH、XP）和浏览器自己查的（st.hold、st.price）取新的那个；设置里手动填了价格就用手动的
+let XH = null, XP = null, holdBusy = false, holdErr = '';
+const newer = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
+const mineTok = x => x && st && x.token === st.token ? x : null;
+// 后台查余额时不知道这里设置的「不计入的地址」：设了的话只用浏览器自己查的
+const holdNow = () => st && st.meta ? newer(excluded().size ? null : mineTok(XH), mineTok(st.hold)) : null;
+function priceNow() {
+  const m = num(cfg().price);
+  if (m > 0) return {usd: m, manual: true};
+  return st && st.meta ? newer(mineTok(XP), mineTok(st.price)) : null;
+}
+async function refreshHold(force) {
+  if (holdBusy || !st || !st.meta || !AGG.size) return;
+  const h = holdNow();
+  if (!force && h && Date.now() / 1000 - h.at < 900) return;
+  if (!EPS.length) setEps(cfg().rpcs.split(/\s+/).filter(u => /^https?:\/\//i.test(u)));
+  holdBusy = true; holdErr = ''; renderBrief();
+  try {
+    const [a, b] = await Promise.allSettled([checkHold(), dexPrice()]);
+    if (a.status === 'fulfilled') { st.hold = a.value; log(`领取地址余额：查了 ${fmtInt(a.value.n)} 个地址，还在原地址 ${pctOf(BigInt(a.value.held), BigInt(a.value.recv)).toFixed(2)}%`); }
+    else { holdErr = a.reason && a.reason.message || String(a.reason); log('查领取地址余额失败：' + holdErr); }
+    if (b.status === 'fulfilled' && b.value) { st.price = b.value; log(`价格：${b.value.usd.toPrecision(4)} ${b.value.quote}（${b.value.dex} ${b.value.pair}，池里约 ${cn(b.value.liq)} ${b.value.quote}）`); }
+    else log(b.status === 'rejected' ? '查价格失败：' + (b.reason && b.reason.message) : '没找到有足够流动性的稳定币池子，美元估值不显示');
+    persist();
+  } finally { holdBusy = false; renderBrief(); renderTop10(); }
+}
+// 一个领取地址的领后动向：没动 / 转出百分之几 / 已全部转出
+function holdOf(H, addr) {
+  const t = H && H.top.find(x => x[0] === addr);
+  if (!t) return null;
+  const b = BigInt(t[1]), r = BigInt(t[2]);
+  return b >= r ? {k: 'keep', t: '没动', b} : b * 100n <= r ? {k: 'gone', t: '已全部转出', b} : {k: 'part', t: `转出 ${(100 - pctOf(b, r)).toFixed(0)}%`, b};
+}
+function holdTag(H, addr, dec) {
+  const x = holdOf(H, addr);
+  return x ? `<span class="hd ${x.k}" title="北京时间 ${bjFull(H.at)} 的余额：${units(x.b, dec)}">${x.t}</span>` : '';
+}
+const usdCN = v => v >= 1e8 ? `${(v / 1e8).toFixed(2)} 亿美元` : v >= 1e4 ? `${nf2.format(+(v / 1e4).toFixed(v >= 1e6 ? 0 : 1))} 万美元` : `${fmtInt(v)} 美元`;
+const durCN = s => s >= 172800 ? `${(s / 86400).toFixed(1)} 天` : `${(s / 3600).toFixed(1)} 小时`;
+const pcN = (a, b) => b > 0 ? (a / b * 100).toFixed(2) + '%' : '—';
+const pcB = (a, b) => b > 0n ? pctOf(a, b).toFixed(2) + '%' : '—';
+const medB = v => v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2n;
+function briefStat() {
+  if (!SUM || !st || !st.meta || !AGG.size || st.scannedTo == null) return null;
+  const c = cfg(), dec = st.meta.decimals, ex = excluded(), cmp = (x, y) => (x > y) - (x < y);
+  const sent = tokAmt(SUM.dist, dec), full = sent / INSTANT;
+  const A = [...AGG.values()].map(r => r.total).sort(cmp), C = [], now = SUM.now;
+  let open = Infinity, v1 = 0n, v0 = 0n;
+  for (const t of st.out) {
+    if (ex.has(t[3])) continue;
+    const v = big(t[4]), ts = t[5] || tsOf(t[0]); C.push(v);
+    if (ts < open) open = ts;
+    if (ts > now - 3600) v1 += v; else if (ts > now - 7200) v0 += v;
+  }
+  C.sort(cmp);
+  let peak = null; for (const h of SUM.hrs.values()) if (!peak || h.v > peak.v) peak = h;
+  let mA = 0, mN = 0, mV = 0n, mMax = 0;
+  for (const r of AGG.values()) if (r.n > 1) { mA++; mN += r.n; mV += r.total; if (r.n > mMax) mMax = r.n; }
+  const days = num(c.claimDays);
+  return {dec, sym: st.meta.symbol, sent, full, lost: full - sent, s1: num(c.s1Total), sup: num(c.supply), circ: num(c.circ),
+    nA: A.length, nC: C.length, meanA: sent / A.length, medA: tokAmt(medB(A), dec), meanC: sent / C.length, medC: tokAmt(medB(C), dec), top10: tokAmt(A.slice(-10).reduce((s, v) => s + v, 0n), dec),
+    multi: {a: mA, n: mN, v: tokAmt(mV, dec), max: mMax},
+    open, now, v1: tokAmt(v1, dec), v0: tokAmt(v0, dec), peak: peak && peak.v > 0n ? {at: peak.k * 3600 - 28800, v: tokAmt(peak.v, dec)} : null,
+    days: days > 0 ? days : null, end: days > 0 && open < Infinity ? open + days * 86400 : null, L: lockEst(), T: topStat(), H: holdNow(), P: priceNow()};
+}
+const leftCN = end => { const s = end - Date.now() / 1000; return s <= 0 ? '已过' : s >= 86400 ? `${(s / 86400).toFixed(1)} 天` : `${(s / 3600).toFixed(1)} 小时`; };
+function renderBrief() {
+  const B = briefStat();
+  $('brief').hidden = !B;
+  if (!B) return;
+  const D = '<span class="dot">·</span>', n0 = fmtInt, H = B.H, P = B.P, T = B.T && B.T.n ? B.T : null, rows = [];
+  $('bAsOf').textContent = `截至北京时间 ${bjFull(tsOf(st.scannedTo))} · 区块 ${fmtInt(st.scannedTo)}`;
+  rows.push(['领取进度', `已领 <b>${n0(B.sent)}</b> ${esc(B.sym)}` + (B.sup > 0 ? `${D}占总量 <b>${pcN(B.sent, B.sup)}</b>` : '') + (B.s1 > 0 ? `${D}占 S1 空投池 <b>${pcN(B.sent, B.s1)}</b>` : '') + (B.circ > 0 ? `${D}占 TGE 初始流通 <b>${pcN(B.sent, B.circ)}</b>` : ''),
+    `「已领」是发放地址实际转出的即时领取现货（选即时领取拿的 35%），不含锁仓和币安钱包等其他渠道。` + [B.sup > 0 ? `总量 ${cn(B.sup)}` : '', B.s1 > 0 ? `S1 空投池 ${cn(B.s1)}` : '', B.circ > 0 ? `TGE 初始流通 ${cn(B.circ)}` : ''].filter(Boolean).join('、') + '，可在「设置」里改。']);
+  rows.push(['作废的 65%', `约 <b>${n0(B.lost)}</b> ${esc(B.sym)}` + (B.s1 > 0 ? `${D}占 S1 空投池 <b>${pcN(B.lost, B.s1)}</b>` : '') + (B.sup > 0 ? `${D}占总量 <b>${pcN(B.lost, B.sup)}</b>` : ''),
+    `选即时领取只拿 35%，剩下的 65% 放弃，每领到 1 枚对应放弃约 1.86 枚：已领 ÷ 35% × 65%。币安的公告写的是作废、不可找回；有媒体说由系统回收或销毁，官方没写明是否销毁。`]);
+  if (H) {
+    const recv = BigInt(H.recv), held = BigInt(H.held), mv = recv - held;
+    rows.push(['领后动向', `还在领取地址 <b>${pcB(held, recv)}</b>（${cn(tokAmt(held, B.dec))}）${D}已转出 <b>${pcB(mv, recv)}</b>（${cn(tokAmt(mv, B.dec))}）`,
+      `${fmtInt(H.n)} 个领取地址：没动 ${fmtInt(H.keep)} 个，部分转出 ${fmtInt(H.part)} 个，基本转空 ${fmtInt(H.gone)} 个。转出包括卖出、充值到交易所和转到自己的其他钱包，链上分不清；领到后又买进的不算。余额查于北京时间 ${bjFull(H.at)}（区块 ${fmtInt(H.block)}）。`]);
+  } else rows.push(['领后动向', holdBusy ? '正在查领取地址的余额…' : holdErr ? `查余额失败：${esc(holdErr)}` : '还没查领取地址的余额', holdBusy ? '' : '点右上角「刷新余额和价格」。']);
+  if (P) {
+    const u = x => usdCN(x * P.usd);
+    rows.push(['美元估值', `价格 <b>${P.usd.toPrecision(4)}</b> USDT${D}已领现货约 <b>${u(B.sent)}</b>` + (H ? `${D}还在领取地址约 <b>${u(tokAmt(BigInt(H.held), B.dec))}</b>` : '') + `${D}作废部分约 ${u(B.lost)}`,
+      P.manual ? '价格是在「设置」里手动填的。' : `价格取自 ${P.dex} ${esc(P.pair)}（${P.fee / 10000}%）池子，池里约 ${cn(P.liq)} ${P.quote}，查于北京时间 ${bjFull(P.at)}。链上池子不深，只作参考；可在「设置」里手动填价格。`]);
+  }
+  if (B.L) rows.push(['锁仓对比', `全网锁仓最多 <b>${pc1(B.L.rest)}</b>` + (T && T.ptot > 0 ? `${D}积分前 ${fmtInt(T.n)} 名锁仓最多 <b>${pcAB(T.ptot - T.pa, T.ptot)}</b>（按积分，${fmtInt(T.a)} 人已领）` : ''),
+    '都是上限：没领的里面除了选锁仓的，还有选了即时但还没领、走币安钱包等其他渠道的。' + (T ? '' : '载入 S1 积分名单后显示积分前 N 名的对比。')]);
+  rows.push(['筹码分布', `${fmtInt(B.nA)} 个地址：平均 <b>${nf2.format(B.meanA)}</b>，中位数 <b>${nf2.format(B.medA)}</b>${D}前 10 个地址占 <b>${pcN(B.top10, B.sent)}</b>`,
+    `${fmtInt(B.nC)} 笔到账（一个账号领一次，一笔对应一个账号）：平均 ${nf2.format(B.meanC)}，中位数 ${nf2.format(B.medC)}。` + (B.medA > 0 ? `每个地址的平均数是中位数的 ${nf2.format(+(B.meanA / B.medA).toFixed(1))} 倍。` : '') +
+      (B.multi.a ? `${fmtInt(B.multi.a)} 个地址收了 2 笔以上（合计 ${fmtInt(B.multi.n)} 笔，占已领 ${pcN(B.multi.v, B.sent)}），最多的一个地址收了 ${fmtInt(B.multi.max)} 笔。` : '')]);
+  rows.push(['时间进度', `开放领取已 <b>${durCN(B.now - B.open)}</b>${D}近 1 小时发放 <b>${n0(B.v1)}</b>（前 1 小时 ${n0(B.v0)}）` + (B.end ? `${D}按 ${nf2.format(B.days)} 天领取期估算还剩约 <b>${leftCN(B.end)}</b>` : ''),
+    `第一笔发放在北京时间 ${bjFull(B.open)}` + (B.peak ? `；发放最多的是 ${bjHM(B.peak.at, true)} 开始的一小时，${n0(B.peak.v)}` : '') + (B.end ? `。领取期 ${nf2.format(B.days)} 天是媒体报道，官方没写明，可在「设置」里改。` : '。')]);
+  $('bGrid').innerHTML = rows.map(([k, v, x]) => `<dt>${k}</dt><dd>${v}${x ? `<span class="sub">${x}</span>` : ''}</dd>`).join('');
+  $('btnHold').disabled = holdBusy; $('btnHold').textContent = holdBusy ? '正在查余额和价格…' : '刷新余额和价格';
+}
+// 复制速报：发帖用的纯文字
+function briefText() {
+  const B = briefStat();
+  if (!B) return summaryText();
+  const n0 = fmtInt, H = B.H, P = B.P, T = B.T && B.T.n ? B.T : null, L = [];
+  L.push(`${B.sym} S1 社区空投链上速报（截至北京时间 ${bjFull(tsOf(st.scannedTo))}，BSC 区块 ${fmtInt(st.scannedTo)}）`);
+  L.push(`· 领取进度：已领 ${n0(B.sent)} 枚（` + [B.sup > 0 ? `占总量 ${pcN(B.sent, B.sup)}` : '', B.s1 > 0 ? `S1 空投池 ${pcN(B.sent, B.s1)}` : '', B.circ > 0 ? `TGE 初始流通 ${pcN(B.sent, B.circ)}` : ''].filter(Boolean).join(' / ') + '）');
+  L.push(`· 作废额度：选即时领取只拿 35%，放弃的 65% 约 ${n0(B.lost)} 枚（` + [B.s1 > 0 ? `占 S1 空投池 ${pcN(B.lost, B.s1)}` : '', B.sup > 0 ? `总量 ${pcN(B.lost, B.sup)}` : ''].filter(Boolean).join(' / ') + '）');
+  if (H) { const recv = BigInt(H.recv), held = BigInt(H.held); L.push(`· 领后动向：已领现货 ${pcB(recv - held, recv)} 已转出领取地址，${pcB(held, recv)} 还在原地址；${n0(H.n)} 个地址里 ${n0(H.gone)} 个基本转空、${n0(H.keep)} 个没动`); }
+  if (P) L.push(`· 美元估值：按${P.manual ? '' : '链上池子'}价格 ${P.usd.toPrecision(4)} USDT，已领现货约 ${usdCN(B.sent * P.usd)}` + (H ? `，还在领取地址的约 ${usdCN(tokAmt(BigInt(H.held), B.dec) * P.usd)}` : '') + `，作废部分约 ${usdCN(B.lost * P.usd)}`);
+  if (B.L) L.push(`· 锁仓对比：全网锁仓最多 ${pc1(B.L.rest)}` + (T && T.ptot > 0 ? `｜积分前 ${n0(T.n)} 名已领 ${n0(T.a)} 人，按积分锁仓最多 ${pcAB(T.ptot - T.pa, T.ptot)}` : ''));
+  L.push(`· 领取地址：${n0(B.nA)} 个，平均 ${nf2.format(B.meanA)} 枚 / 中位数 ${nf2.format(B.medA)} 枚；前 10 个地址占 ${pcN(B.top10, B.sent)}` + (B.multi.a ? `；${n0(B.multi.a)} 个地址收了 2 笔以上（${n0(B.multi.n)} 个账号，占已领 ${pcN(B.multi.v, B.sent)}）` : ''));
+  L.push(`· 时间进度：开放领取已 ${durCN(B.now - B.open)}；近 1 小时发放 ${n0(B.v1)} 枚（前 1 小时 ${n0(B.v0)} 枚）` + (B.end ? `；按 ${nf2.format(B.days)} 天领取期估算还剩约 ${leftCN(B.end)}` : ''));
+  const cmp = (x, y) => (y > x) - (y < x), top = [...AGG.values()].sort((a, b) => cmp(a.total, b.total) || (a.addr < b.addr ? -1 : 1)).slice(0, 10);
+  L.push('· 收款前 10 地址：');
+  top.forEach((r, i) => {
+    const m = withM(r), names = acctsOf(m).map(p => p.name || shortA(p.addr)), x = holdOf(H, r.addr);
+    const who = !names.length ? '没对上账号' : names.length > 3 ? `${names.slice(0, 3).join('、')} 等 ${names.length} 个账号` : names.join('、');
+    L.push(`  ${i + 1}. ${shortA(r.addr)}｜${n0(tokAmt(r.total, B.dec))} 枚｜${r.n} 笔` + (PTS.size ? `｜${who}` : '') + (x ? `｜${x.t}` : ''));
+  });
+  L.push(`口径：已领 = 发放地址 ${st.dists.map(shortA).join('、')} 实际转出的即时领取现货（35%），不含锁仓和币安钱包等其他渠道；作废 = 已领 ÷ 35% × 65%；锁仓比例是上限。数据来自 BSC 链上，非官方统计。`);
+  return L.join('\n');
+}
 // 列表范围：已领取的地址 / 积分前 N 名的账号 / 名单中未领取的账号
 function markView(v) {
   view = v; page = 0;
@@ -2049,7 +2274,9 @@ function flash(btn, text) { const old = btn.dataset.t || (btn.dataset.t = btn.te
 $('btnSync').onclick = () => sync();
 $('btnStop').onclick = () => { stopReq = true; status('正在停止…'); };
 $('f_autoRefresh').onchange = () => { saveSettings(); schedule(); };
-$('btnCopy').onclick = async () => { if (!st || !st.meta || st.scannedTo == null) return; flash($('btnCopy'), await copyText(summaryText()) ? '已复制 ✓' : '复制失败，浏览器不允许'); };
+for (const id of ['btnCopy', 'btnBrief']) $(id).onclick = async () => { if (!st || !st.meta || st.scannedTo == null) return; flash($(id), await copyText(briefText()) ? '已复制 ✓' : '复制失败，浏览器不允许'); };
+$('btnHold').onclick = () => refreshHold(true);
+for (const k of ['supply', 'circ', 'claimDays', 'price']) $('f_' + k).onchange = () => { saveSettings(); render(); };
 $('btnSave').onclick = () => { saveSettings(); sync(); };
 $('btnReset').onclick = async () => { if (busy) return; if (st) await idb.del(st.key); st = null; AGG = new Map(); SUM = null; ls.set(RK, {}); noSnapOnce = true; render(); sync(); };
 $('f_exclude').onchange = () => { saveSettings(); render(); };

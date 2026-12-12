@@ -21,6 +21,7 @@
 //   POINTS_MAX_AGE_HOURS  积分榜多久重新拉一次，默认 24 小时
 //   DEADLINE_MIN          一次最多扫描多少分钟，默认 15；没扫完的下次接着扫
 //   UPDATE_MINUTES        多久运行一次（写进 data.json，网页提示「后台大约每 N 分钟更新」），默认 10
+//   HOLD_MINUTES          多久查一次领取地址的余额和价格（网页「链上速报」里的领后动向、美元估值），默认 10；填 0 不查
 //   EXIT_CODE_MORE        设了的话，到时间上限还没扫完时用这个退出码退出（server.mjs 据此马上接着扫）
 import {mkdir, readFile, writeFile, copyFile, readdir, appendFile, rename, rm} from 'node:fs/promises';
 import path from 'node:path';
@@ -331,6 +332,99 @@ async function scan(from, to) {
   if (S.scannedTo < to) { more = S.scannedTo > before; warn(`到时间上限，这次扫到区块 ${fmtInt(S.scannedTo)}，下次接着扫`); }
 }
 
+/* ---------- 领后动向和价格（网页「链上速报」用）：Multicall3 一次查几百个余额，找和稳定币配对的池子 ---------- */
+const MC3 = '0xca11bde05977b3631167028862be2a173976ca11';
+const h64 = n => n.toString(16).padStart(64, '0'), a64 = a => a.slice(2).toLowerCase().padStart(64, '0');
+// aggregate3((address target, bool allowFailure, bytes callData)[])
+function mcEnc(calls) {
+  const heads = [], tails = []; let off = calls.length * 32;
+  for (const [to, data] of calls) {
+    const d = data.slice(2), n = d.length / 2, e = a64(to) + h64(1) + h64(96) + h64(n) + d.padEnd(Math.ceil(n / 32) * 64, '0');
+    heads.push(h64(off)); tails.push(e); off += e.length / 2;
+  }
+  return '0x82ad56cb' + h64(32) + h64(calls.length) + heads.join('') + tails.join('');
+}
+// 返回 (bool success, bytes returnData)[]：失败的一项是 null
+function mcDec(hx) {
+  const h = String(hx || '').slice(2), at = p => parseInt(h.slice(p * 2, p * 2 + 64), 16);
+  const a = at(0), n = at(a), base = a + 32, out = [];
+  for (let k = 0; k < n; k++) { const e = base + at(base + 32 * k), b = e + at(e + 32), len = at(b); out.push(at(e) === 1 ? '0x' + h.slice((b + 32) * 2, (b + 32 + len) * 2) : null); }
+  return out;
+}
+async function multi(calls, size = 400, par = 3) {
+  const parts = []; for (let i = 0; i < calls.length; i += size) parts.push(calls.slice(i, i + size));
+  const out = []; let next = 0;
+  await Promise.all(Array.from({length: Math.min(par, parts.length)}, async () => {
+    while (next < parts.length) {
+      const k = next++, d = mcDec(await rpc('eth_call', [{to: MC3, data: mcEnc(parts[k])}, 'latest'], {need: true}));
+      if (d.length !== parts[k].length) throw new Error('Multicall 返回的条数不对');
+      out[k] = d;
+    }
+  }));
+  return out.flat();
+}
+const w256 = (x, i = 0) => x && x.length >= 66 + 64 * i ? BigInt('0x' + x.slice(2 + 64 * i, 66 + 64 * i)) : null;
+const tokAmt = (v, dec) => dec > 6 ? Number(v / 10n ** BigInt(dec - 6)) / 1e6 : Number(v) / 10 ** dec;
+// 领取地址现在还剩多少：余额封顶到领到的数量（后来又买进的不算）；剩不到领到的 1% 算基本转空
+async function checkHold() {
+  const token = S.token, at = Math.floor(Date.now() / 1000), agg = new Map();
+  for (const t of S.out) agg.set(t[3], (agg.get(t[3]) || 0n) + big(t[4]));
+  const rows = [...agg].map(([addr, total]) => ({addr, total}));
+  const block = parseInt(await rpc('eth_blockNumber', []), 16);
+  const res = await multi(rows.map(r => [token, SEL.balanceOf + a64(r.addr)]));
+  let recv = 0n, held = 0n, keep = 0, part = 0, gone = 0;
+  const bal = new Map();
+  rows.forEach((r, i) => {
+    const b = w256(res[i]); if (b == null) return;
+    bal.set(r.addr, b); recv += r.total; held += b < r.total ? b : r.total;
+    if (b >= r.total) keep++; else if (b * 100n <= r.total) gone++; else part++;
+  });
+  if (!bal.size) throw new Error('一个余额也没查到');
+  const top = rows.filter(r => bal.has(r.addr)).sort((x, y) => (y.total > x.total) - (y.total < x.total)).slice(0, 50).map(r => [r.addr, bal.get(r.addr).toString(), r.total.toString()]);
+  return {token, at, block, n: bal.size, recv: recv.toString(), held: held.toString(), keep, part, gone, top};
+}
+// 价格：PancakeSwap V3 / Uniswap V3（各档手续费）和 PancakeSwap V2 上和稳定币配对的池子，取稳定币最多的那个
+const STABLES = [['USDT', '0x55d398326f99059ff775485246999027b3197955'], ['USDC', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'], ['USD1', '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d'], ['FDUSD', '0xc5f0f7b66764f6ec8c8dff7ba683102295e16409']];
+const V3F = [['PancakeSwap V3', '0x0bfbcf9fa4f9c56b0f40a671ad40e0805a091865', [100, 500, 2500, 10000]], ['Uniswap V3', '0xdb1d10011ad0ff90774d0c6bb92e5c5c8b4461f7', [100, 500, 3000, 10000]]];
+const V2F = [['PancakeSwap V2', '0xca143ce32fe78f1f7019d7d551a6402fc5350c73']];
+async function dexPrice() {
+  const token = S.token, dec = S.meta.decimals, q = [];
+  for (const [sym, s] of STABLES) {
+    for (const [dex, f, fees] of V3F) for (const fee of fees) q.push({dex, sym, s, fee, c: [f, '0x1698ee82' + a64(token) + a64(s) + h64(fee)]});
+    for (const [dex, f] of V2F) q.push({dex, sym, s, fee: 2500, v2: true, c: [f, '0xe6a43905' + a64(token) + a64(s)]});
+  }
+  const r = await multi(q.map(x => x.c));
+  const P = q.map((x, i) => ({...x, pool: r[i] && r[i].length >= 66 ? '0x' + r[i].slice(-40) : ''})).filter(x => x.pool && !/^0x0{40}$/.test(x.pool));
+  if (!P.length) return null;
+  const r2 = await multi(P.flatMap(x => [[x.s, SEL.balanceOf + a64(x.pool)], [x.s, SEL.decimals], [x.pool, x.v2 ? '0x0902f1ac' : '0x3850c7bd'], [x.pool, '0x0dfe1681']]));
+  let best = null;
+  P.forEach((x, i) => {
+    const sb = w256(r2[4 * i]), sd = w256(r2[4 * i + 1]), s0 = r2[4 * i + 2], t0 = r2[4 * i + 3];
+    if (sb == null || sd == null || !s0 || !t0 || t0.length < 66) return;
+    const sdec = Number(sd), liq = tokAmt(sb, sdec), mine0 = '0x' + t0.slice(-40) === token;
+    let usd;
+    if (x.v2) { const a = w256(s0, 0), b = w256(s0, 1); if (!a || !b) return; const [rt, rs] = mine0 ? [a, b] : [b, a]; usd = tokAmt(rs, sdec) / tokAmt(rt, dec); }
+    else { const sp = w256(s0, 0); if (!sp) return; const ratio = Number(sp) ** 2 / 2 ** 192; usd = (mine0 ? ratio : 1 / ratio) * 10 ** (dec - sdec); }
+    if (!(usd > 0) || !Number.isFinite(usd)) return;
+    if (!best || liq > best.liq) best = {dex: x.dex, pair: `${S.meta.symbol}/${x.sym}`, quote: x.sym, fee: x.fee, pool: x.pool, liq, usd};
+  });
+  return best && best.liq >= 100 ? {token, at: Math.floor(Date.now() / 1000), ...best} : null;
+}
+// 每 HOLD_MINUTES 分钟（默认 10）查一次；没到时间、这次查失败都沿用上一次的结果。还在补扫历史区块时先不查
+async function updateHold(prev) {
+  const mins = Number(E.HOLD_MINUTES ?? 10), now = Date.now() / 1000;
+  const ph = prev && prev.hold && prev.hold.token === S.token ? prev.hold : null;
+  const pp = prev && prev.price && prev.price.token === S.token ? prev.price : null;
+  S.hold = ph; S.price = pp;
+  if (!(mins > 0) || !S.out.length || more || Date.now() > DEADLINE) return;
+  if (ph && now - ph.at < mins * 60 - 30) return;
+  const [a, b] = await Promise.allSettled([checkHold(), dexPrice()]);
+  if (a.status === 'fulfilled') { S.hold = a.value; const h = a.value, r = BigInt(h.recv); log(`领取地址余额：查了 ${fmtInt(h.n)} 个地址，领到的还在原地址 ${r > 0n ? (Number(BigInt(h.held) * 10000n / r) / 100).toFixed(2) : '—'}%（没动 ${fmtInt(h.keep)}，转出一部分 ${fmtInt(h.part)}，基本转空 ${fmtInt(h.gone)}）`); }
+  else warn('查领取地址余额失败，沿用上一次的结果：' + (a.reason && a.reason.message));
+  if (b.status === 'fulfilled') { S.price = b.value; log(b.value ? `价格：${b.value.usd.toPrecision(4)} ${b.value.quote}（${b.value.dex} ${b.value.pair}，池里约 ${fmtInt(b.value.liq)} ${b.value.quote}）` : '没找到有足够流动性的稳定币池子，不提供价格'); }
+  else warn('查价格失败，沿用上一次的结果：' + (b.reason && b.reason.message));
+}
+
 /* ---------- 快照：网页直接读取的数据文件 ---------- */
 // out 行：[区块, 交易序号(指向 txs), logIndex, 收款地址, 数量(最小单位), 时间戳(0=按区块估算), 发放地址序号]
 function pack(s) {
@@ -339,7 +433,8 @@ function pack(s) {
   return {kind: 'predict-airdrop-snapshot', v: 1, generatedAt: Math.floor(Date.now() / 1000), chainId: 56, every: Number(E.UPDATE_MINUTES) || 10,
     cfg: {distributor: C.distributor, refTx: C.refTx, token: C.token, startTime: C.startTime, startBlock: C.startBlock},
     dists: s.dists, refTx: C.refTx, token: s.token, spec: s.spec, ref: s.ref, meta: s.meta, start: s.start, scannedTo: s.scannedTo,
-    balance: s.balance, balBlock: s.balBlock, anchors: ANCH, txs, out, inn: s.inn.map(t => [t[0], t[1], t[2], t[3], big(t[4]).toString()])};
+    balance: s.balance, balBlock: s.balBlock, anchors: ANCH, txs, out, inn: s.inn.map(t => [t[0], t[1], t[2], t[3], big(t[4]).toString()]),
+    hold: s.hold || null, price: s.price || null};
 }
 function unpack(j) {
   ANCH = j.anchors || [];
@@ -411,6 +506,7 @@ async function updateChain(prev) {
   try { await getBlock(S.scannedTo); } catch {}
   try { S.balance = (await balanceOf(S.token, D, hex(S.scannedTo))).toString(); S.balBlock = S.scannedTo; }
   catch (e) { S.balance = (await balanceOf(S.token, D, 'latest')).toString(); S.balBlock = null; log('按区块读余额失败，改用最新余额：' + e.message); }
+  await updateHold(prev);
   await writeJSON('data.json', pack(S));
   return summarize();
 }
