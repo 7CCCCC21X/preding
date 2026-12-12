@@ -16,8 +16,8 @@
    PICTURE 黄色色块里的发放百分比 + 累计发放曲线
    COLOUR and TYPE 白底墨色，唯一的暖黄只给关键数字；系统无衬线，等宽数字
    LAYOUT 先给进度数字、查地址和曲线，再给统计行、领取地址表；积分数据源和设置放在后面 */
-:root{--bg:#fff;--ink:#101418;--muted:#5b6875;--line:#e3e7eb;--soft:#f4f6f8;--hl:#ffd84a;--ok:#137a52;--bad:#b42318;--warn:#9a5b00;--link:#1d4ed8;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#101418;--ink:#e8edf2;--muted:#97a3b0;--line:#27313b;--soft:#19212a;--ok:#4cc38a;--bad:#f97066;--warn:#f5b041;--link:#8ab4ff}}
+:root{--bg:#fff;--ink:#101418;--muted:#5b6875;--line:#e3e7eb;--soft:#f4f6f8;--hl:#ffd84a;--ok:#137a52;--bad:#b42318;--warn:#9a5b00;--link:#1d4ed8;--okbg:#e3efea;--warnbg:#f1e8db;--badbg:#f8e9e8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#101418;--ink:#e8edf2;--muted:#97a3b0;--line:#27313b;--soft:#19212a;--ok:#4cc38a;--bad:#f97066;--warn:#f5b041;--link:#8ab4ff;--okbg:#1a302a;--warnbg:#352d1f;--badbg:#332224}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
@@ -60,6 +60,9 @@ p{margin:0 0 8px}
 .fres ul.fcards{max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
 .fres .sq{display:inline-block;min-width:2.6em;color:var(--muted);font-variant-numeric:tabular-nums}
 .fres li.bad{border-left-color:var(--bad)}.fres li.bad .st{color:var(--bad)}
+.fhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:2px 0 4px}
+.fhead h3{margin:0;font-size:18px}
+.fhead .muted{font-size:13px}
 .fsum{margin:0;font-size:15px;line-height:1.6}
 .fsum .warnt{color:var(--bad)}
 .ftools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0}
@@ -69,16 +72,35 @@ p{margin:0 0 8px}
 .ftools .fact{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .ftools .seg button{min-height:36px;font-size:14px}
 .ftools .fact>button{min-height:36px;font-size:14px}
-.fwrap{max-height:min(66vh,640px);overflow:auto;border:1px solid var(--line);border-radius:10px}
+.fwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.fwrap.tall{max-height:min(72vh,720px);overflow:auto}
 .ftab{font-size:14px}
 .ftab th{position:sticky;top:0;z-index:1;background:var(--bg)}
 .ftab td{padding:7px 10px}
 .ftab tbody tr:hover>td{background:var(--soft)}
-.ftab .sub{display:block;color:var(--muted);font-size:13px;font-weight:400}
-.ftab td.f-note{color:var(--muted);min-width:9em;max-width:22em;overflow-wrap:anywhere}
+.ftab .sub{display:block;color:var(--muted);font-size:13px;font-weight:400}.ftab .f-st .sub,.ftab .f-addr a{white-space:nowrap}
+.ftab td.f-note{color:var(--muted);min-width:10em;max-width:22em;overflow-wrap:anywhere}
+/* 账号格：用户名、排名、积分三列对齐，一个账号一行（表头用同样的格子） */
+.ftab .al{display:grid;grid-template-columns:minmax(112px,1fr) 88px 138px;gap:0 12px;align-items:baseline}
+.ftab .al+.al{margin-top:3px}
+.ftab .al .arp{display:contents}
+.ftab .al .ar,.ftab .al .ap{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ftab td .al .an{font-weight:600;overflow-wrap:anywhere}
+.ftab td .al .ar{color:var(--muted)}
 .fres .raw{word-break:break-all}.ftab .raw{display:inline-block;max-width:25ch;vertical-align:top}
-.fst{font-weight:600;white-space:nowrap}
-.fst.s-ok,.fst.s-via{color:var(--ok)}.fst.s-maybe{color:var(--warn)}.fst.s-no,.fst.s-dup{color:var(--muted)}.fst.s-bad,.fst.s-hash,.fst.s-none{color:var(--bad)}
+/* 结果标签：已领取绿、待确认黄、格式问题红、未领取灰，截图里一眼能分清 */
+.fst{display:inline-block;font-weight:600;white-space:nowrap;font-size:13px;line-height:22px;padding:0 9px;border-radius:99px;background:var(--soft);color:var(--muted)}
+.fst.s-ok,.fst.s-via{color:var(--ok);background:var(--okbg)}.fst.s-maybe{color:var(--warn);background:var(--warnbg)}.fst.s-dup{background:none;box-shadow:inset 0 0 0 1px var(--line)}.fst.s-bad,.fst.s-hash,.fst.s-none{color:var(--bad);background:var(--badbg)}
+/* 一个地址对上几个账号时一行一个 */
+.acl+.acl::before{content:"\A";white-space:pre}
+/* 生成图片的预览框 */
+.shot{width:min(600px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:14px 16px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink)}
+.shot::backdrop{background:rgba(16,20,24,.55)}
+.shot-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}.shot-top b{font-size:17px}
+.shot p{font-size:13px;margin:0 0 10px}
+.shot-box{max-height:min(60vh,900px);max-height:min(60dvh,900px);overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+.shot-box img{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
+.shot-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media (min-width:1100px){.ftab.wide .af{display:inline}.ftab.wide .as{display:none}}
 .fres li{border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:10px;padding:9px 12px}
 .fres li.ok{border-left-color:var(--ok)}
@@ -227,13 +249,15 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   .ftab td.f-st{grid-column:2;grid-row:2}
   .ftab td.f-last{grid-column:3;grid-row:2;text-align:end;font-size:13px}
   .ftab td.f-n{display:none}
-  .ftab td.f-acct{grid-column:2;grid-row:3}
-  .ftab td.f-pts{grid-column:3;grid-row:3;text-align:end;font-size:13px}
+  .ftab td.f-acct{grid-column:2/4;grid-row:3}
   .ftab td.f-note{grid-column:2/4;grid-row:4;min-width:0;max-width:none;font-size:13px}
-  .ftab td.f-acct::before{content:attr(data-l) "　";color:var(--muted)}
-  .ftab td:is(.f-amt,.f-last,.f-pts,.f-n,.f-acct,.f-note):empty{display:none}
+  .ftab .al{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+  .ftab .al .an{flex:1 1 auto}
+  .ftab .al .arp{display:inline-flex;gap:8px;margin-left:auto;font-size:13px}
+  .ftab td:is(.f-amt,.f-last,.f-n,.f-acct,.f-note):empty{display:none}
   .ftab tbody tr:hover>td{background:none}
   .ftools .fact{margin-left:0}
+  .ftools [data-fa=img]{order:-1}
 }
 @media (max-width:600px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{min-height:250px}.slab{grid-template-columns:minmax(0,1fr)}.slab-r{padding-top:6px}
@@ -454,6 +478,13 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     <p>网站配置了后台定时更新时，打开页面会先读取同一网站上的 data.json 和 points.json，再由浏览器补查最新区块。所有数据只缓存在本机浏览器（IndexedDB 和 localStorage），不会上传。非官方工具，数字仅供参考，以链上数据和 predict.fun 官方为准。</p>
   </div>
 </footer>
+
+<dialog id="shot" class="shot" aria-labelledby="shotT">
+  <form method="dialog" class="shot-top"><b id="shotT">查询结果图片</b><button value="close">关闭</button></form>
+  <p class="muted" id="shotNote"></p>
+  <div class="shot-box"><img id="shotImg" alt="查询结果图片"></div>
+  <div class="shot-act"><button type="button" id="shotCopy" class="primary">复制图片</button><button type="button" id="shotShare">分享…</button><button type="button" id="shotDl">下载图片</button></div>
+</dialog>
 
 <script>
 (() => {
@@ -1111,7 +1142,7 @@ const ppK = () => { const k = num(cfg().ppRate); return k > 0 ? k : null; };
 function chipHTML(t, dec, k) {
   const v = big(t[4]), amt = `<b>${units(v, dec)}</b>`, m = MM && MM.T.get(tkey(t)), est = x => `≈ ${fmtInt(x)} PP`;
   if (m) {
-    if (m.s === 'ok') return `<span class="chip">${amt}→ ${acctHTML(m.acct)} ${fmtInt(m.acct.points)} PP</span>`;
+    if (m.s === 'ok') return `<span class="chip">${amt}→ ${acctHTML(m.acct)}${m.acct.rank != null ? ` · 第 ${fmtInt(m.acct.rank)} 名` : ''} · ${fmtInt(m.acct.points)} PP</span>`;
     if (m.s === 'none') return `<span class="chip">${amt}${est(m.est)} <span class="mk no">未匹配</span></span>`;
     return `<span class="chip">${amt}${est(m.est)} <span class="mk q">待确认</span></span>`;
   }
@@ -1591,8 +1622,8 @@ function renderQinfo(rows, dec, sym) {
   const el = $('qinfo');
   el.hidden = !QA;
   if (!QA) return;
-  const got = rows.filter(r => r.n), sum = got.reduce((s, r) => s + r.total, 0n), inPts = rows.filter(r => r.p).length, via = rows.filter(r => r.via).length;
-  el.textContent = `查询 ${fmtInt(QA.length)} 个地址：${fmtInt(got.length)} 个已领取${via ? `（其中 ${fmtInt(via)} 个是积分名单里的账号，按金额反查领到了别的地址）` : ''}${got.length ? `，合计 ${units(sum, dec)} ${sym}` : ''}；${fmtInt(QA.length - got.length)} 个未领取${PTS.size ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。` +
+  const got = rows.filter(r => r.n), {v: sum, dup: sdup} = sumOnce(got), inPts = rows.filter(r => r.p).length, via = rows.filter(r => r.via).length;
+  el.textContent = `查询 ${fmtInt(QA.length)} 个地址：${fmtInt(got.length)} 个已领取${via ? `（其中 ${fmtInt(via)} 个是积分名单里的账号，按金额反查领到了别的地址）` : ''}${got.length ? `，合计 ${units(sum, dec)} ${sym}${sdup ? '（同一笔到账只算一次）' : ''}` : ''}；${fmtInt(QA.length - got.length)} 个未领取${PTS.size ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。` +
     (st && st.scannedTo != null ? `链上数据截至区块 ${fmtInt(st.scannedTo)}（北京时间 ${bj(tsOf(st.scannedTo))}），刚领取的等几秒后点「同步链上数据」。` : '还没有链上数据，点上方「同步链上数据」。');
 }
 const HEADS = {pts: 'S1 积分', rank: '排名', amt: '已领取', n: '次数', last: '最近领取（北京时间）', ratio: '到账/积分'};
@@ -1609,13 +1640,21 @@ function setSort(k, d) {
   renderTable();
 }
 const addrA = a => `<a class="mono" href="${scan$('address', a)}" target="_blank" rel="noopener" title="${a}">${shortA(a)}</a>`;
-function acctCell(r) {
-  const m = r.m, p = r.p;
-  if (m) {
-    const h = (m.accts.length ? m.accts.slice(0, 2).map(x => acctHTML(x)).join('、') + (m.accts.length > 2 ? ` 等 ${m.accts.length} 个` : '') : '') + (m.q ? ` <span class="mk q">${m.q} 笔待确认</span>` : '');
-    return h || '<span class="muted">未匹配</span>';
-  }
-  return p && (p.name || r.via) ? acctHTML(p) : '<span class="muted">—</span>';
+const rankTxt = p => p.rank != null ? `第 ${fmtInt(p.rank)} 名` : '';
+const ptsTxt = p => p.points != null ? `${pp2.format(p.points)} PP` : '';
+// 用户名一栏：对上的账号全部列出，一个账号一行；有几个账号（或 detail）时每个都带排名和积分
+function acctCell(r, detail) {
+  const m = r.m, L = m ? m.accts : r.p && (r.p.name || r.via || detail) ? [r.p] : [], more = detail || L.length > 1;
+  const h = L.map(x => `<span class="acl">${acctHTML(x)}${more ? ` <span class="muted nw">${[rankTxt(x), ptsTxt(x)].filter(Boolean).join(' · ')}</span>` : ''}</span>`).join('') +
+    (m && m.q ? `<span class="acl"><span class="mk q">${m.q} 笔待确认</span></span>` : '');
+  return h || `<span class="muted">${m ? '未匹配' : '—'}</span>`;
+}
+// 批量查询表格的账号格：用户名、排名、积分对齐，一个账号一行
+function acctGrid(r) {
+  const m = r.m, L = acctsOf(r);
+  const h = L.map(x => `<div class="al"><span class="an">${acctHTML(x)}</span><span class="arp"><span class="ar">${rankTxt(x)}</span><span class="ap">${ptsTxt(x)}</span></span></div>`).join('') +
+    (m && m.q ? `<div class="al"><span class="an"><span class="mk q">${m.q} 笔待确认</span></span></div>` : '');
+  return h || (m && r.n ? '<span class="muted">未匹配</span>' : '');
 }
 function renderTable() {
   const rows = rowsAll(), pages = Math.max(1, Math.ceil(rows.length / PS));
@@ -1710,7 +1749,7 @@ function setView(v) {
 function findItem(r, dec, sym, pre = '') {
   const a = addrA(r.addr);
   if (r.n) {
-    const acc = r.m ? (r.m.accts.length || r.m.q ? `<span class="sub">账号 ${acctCell(r)}</span>` : '') : r.p && r.p.name ? `<span class="sub">账号 ${acctHTML(r.p, true)}</span>` : '';
+    const acc = (r.m ? r.m.accts.length || r.m.q : r.p && r.p.name) ? `<span class="sub">账号 ${acctCell(r, true)}</span>` : '';
     const via = r.via ? `<span class="sub">这是积分名单里的账号地址，按金额反查，空投到了 ${r.via.map(addrA).join('、')}</span>` : '';
     return `<li class="ok">${pre}<span class="st">${r.via ? '✓ 已到账' : '✓ 已领取'}</span>${a}　<span class="nw"><span class="amt">${units(r.total, dec)}</span> ${sym}</span><span class="sub">${r.n} 笔，最近一笔在北京时间 <a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bjFull(lastTs(r))}</a></span>${via}${acc}<div class="chips">${chipsHTML(r.items, dec, 6)}</div></li>`;
   }
@@ -1733,8 +1772,12 @@ const FST = {ok: '✓ 已领取', via: '✓ 已到账', maybe: '待确认', no: 
 const FFS = {all: ['全部', () => true], got: ['已领取', x => x.k === 'ok' || x.k === 'via'], no: ['未领取', x => x.k === 'no'], maybe: ['待确认', x => x.k === 'maybe'],
   dup: ['重复', x => x.k === 'dup'], warn: ['有问题', x => ['bad', 'hash', 'none', 'cs'].includes(x.e.st)]};
 const acctsOf = r => r.m ? r.m.accts : r.p ? [r.p] : [];
-const ptsOf = r => r.m ? (r.m.pts > 0 ? r.m.pts : null) : r.p ? r.p.points : null;
-const rankOf = r => r.m ? (r.m.rank < Infinity ? r.m.rank : null) : r.p ? r.p.rank ?? null : null;
+// 合计已领取：同一笔到账只算一次（同时查了账号地址和它的到账地址时，两行是同一笔）
+function sumOnce(rows) {
+  const seen = new Set(); let v = 0n, dup = false;
+  for (const r of rows) for (const t of r.items || []) { const k = tkey(t); if (seen.has(k)) { dup = true; continue; } seen.add(k); v += big(t[4]); }
+  return {v, dup};
+}
 function batchRows() {
   return QP.entries.map(e => {
     if (!e.addr || e.st === 'dup') return {e, k: e.st};
@@ -1754,14 +1797,14 @@ function noteOf(x) {
   return m.join('；');
 }
 function batchTR(x, dec, hasP, hasNote) {
-  const e = x.e, r = x.r, a = e.addr, got = r && r.n, pts = r ? ptsOf(r) : null, rk = r ? rankOf(r) : null;
+  const e = x.e, r = x.r, a = e.addr, got = r && r.n;
   const addr = a ? `<a class="mono" href="${scan$('address', a)}" target="_blank" rel="noopener" title="${a}"><span class="af">${a}</span><span class="as">${shortA(a)}</span></a><button class="cp" type="button" data-c="${a}" aria-label="复制地址 ${a}">复制</button>`
     : `<span class="mono muted raw">${esc(e.raw.length > 48 ? e.raw.slice(0, 48) + '…' : e.raw)}</span>`;
   const stc = `<span class="fst s-${x.k}">${x.k === 'dup' ? `重复，同 #${e.dupOf}` : FST[x.k]}</span>` + (e.st === 'cs' ? ' <span class="mk q" title="大小写校验对不上，可能抄错了一位">校验不通过</span>' : '') +
     (x.k === 'via' ? `<span class="sub">到 ${r.via.map(addrA).join('、')}</span>` : '');
   return `<tr><td class="num f-i">${e.seq}</td><td class="f-addr">${addr}</td><td class="f-st">${stc}</td><td class="num f-amt">${got ? units(r.total, dec) : ''}</td><td class="num f-n">${got ? r.n : ''}</td>` +
     `<td class="f-last">${got ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : ''}</td>` +
-    (hasP ? `<td class="nm f-acct" data-l="用户名">${r ? acctCell(r) : ''}</td><td class="num f-pts">${pts != null ? pp2.format(pts) + ' PP' : ''}${rk != null ? `<span class="sub">第 ${fmtInt(rk)} 名</span>` : ''}</td>` : '') +
+    (hasP ? `<td class="f-acct">${r ? acctGrid(r) : ''}</td>` : '') +
     (hasNote ? `<td class="f-note">${esc(noteOf(x))}</td>` : '') + '</tr>';
 }
 function batchCard(x, dec, sym) {
@@ -1770,38 +1813,163 @@ function batchCard(x, dec, sym) {
   const bad = ['bad', 'hash', 'none'].includes(e.st);
   return `<li class="${bad ? 'bad' : 'no'}">${pre}<span class="st">${x.k === 'dup' ? `重复，同 #${e.dupOf}` : FST[x.k]}</span><span class="mono raw">${esc(e.addr ? shortA(e.addr) : e.raw.length > 48 ? e.raw.slice(0, 48) + '…' : e.raw)}</span>${note ? `<span class="sub">${esc(note)}</span>` : ''}</li>`;
 }
-function renderBatch(box, dec, sym, asOf) {
+function renderBatch(box, dec, sym, asOf, tail) {
   const R = batchRows();
   if (R.length === 1 && R[0].r) { box.innerHTML = `<ul>${findItem(R[0].r, dec, sym)}</ul>` + asOf; return; }
-  const cnt = k => R.filter(FFS[k][1]).length, got = R.filter(FFS.got[1]), sum = got.reduce((t, x) => t + x.r.total, 0n);
+  const cnt = k => R.filter(FFS[k][1]).length, got = R.filter(FFS.got[1]), {v: sum, dup: sdup} = sumOnce(got.map(x => x.r));
   if (!cnt(FF)) FF = 'all';
   const nDup = cnt('dup'), nBad = R.filter(x => ['bad', 'hash', 'none'].includes(x.e.st)).length, nCs = R.filter(x => x.e.st === 'cs').length, nMaybe = cnt('maybe');
   const inPts = PTS.size ? R.filter(x => x.r && x.r.p).length : 0, F = R.filter(FFS[FF][1]), max = FMAX[FV];
-  const hasP = PTS.size > 0, hasNote = F.some(x => noteOf(x)), wide = !(hasP && hasNote);
+  const hasP = PTS.size > 0, hasNote = F.some(x => noteOf(x));
+  const head = `<div class="fhead"><h3>查询结果</h3><span class="muted">截至北京时间 ${bjFull(tsOf(st.scannedTo))} · 区块 ${fmtInt(st.scannedTo)}</span></div>`;
   const sumP = `<p class="fsum">共 ${fmtInt(R.length)} 条${QP.header ? '（第一行是表头，已跳过）' : ''}，认出 <b>${fmtInt(QA.length)}</b> 个地址${nDup ? `（去掉重复 ${fmtInt(nDup)} 条）` : ''}` +
     `${nBad ? `，<span class="warnt">${fmtInt(nBad)} 条不是有效地址</span>` : ''}${nCs ? `，<span class="warnt">${fmtInt(nCs)} 个校验不通过</span>` : ''}${QP.capped ? `，只处理了前 ${fmtInt(QMAX)} 行` : ''}。<br>` +
-    `<b>${fmtInt(got.length)}</b> 个已领取${got.length ? `，合计 <b>${units(sum, dec)}</b> ${sym}` : ''}；<b>${fmtInt(cnt('no'))}</b> 个未领取${nMaybe ? `；${fmtInt(nMaybe)} 个待确认` : ''}${hasP ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。</p>`;
+    `<b>${fmtInt(got.length)}</b> 个已领取${got.length ? `，合计 <b>${units(sum, dec)}</b> ${sym}${sdup ? '（同一笔到账只算一次）' : ''}` : ''}；<b>${fmtInt(cnt('no'))}</b> 个未领取${nMaybe ? `；${fmtInt(nMaybe)} 个待确认` : ''}${hasP ? `；${fmtInt(inPts)} 个在积分名单里` : ''}。</p>`;
   const chips = Object.keys(FFS).filter(k => k === 'all' || cnt(k)).map(k => `<button type="button" data-ff="${k}" aria-pressed="${FF === k}">${FFS[k][0]} ${fmtInt(cnt(k))}</button>`).join('');
   const tools = `<div class="ftools"><div class="fchips" role="group" aria-label="筛选查询结果">${chips}</div><div class="fact"><div class="seg" role="group" aria-label="显示方式">` +
     ['table', 'card'].map(v => `<button type="button" data-fv="${v}" class="${FV === v ? 'on' : ''}" aria-pressed="${FV === v}">${v === 'table' ? '表格' : '卡片'}</button>`).join('') +
-    `</div><button type="button" data-fa="copy" title="复制成表格，可以直接粘贴到 Excel">复制表格</button><button type="button" data-fa="csv">导出 CSV</button></div></div>`;
+    `</div><button type="button" data-fa="copy" title="复制成表格，可以直接粘贴到 Excel">复制表格</button><button type="button" data-fa="csv">导出 CSV</button>` +
+    `<button type="button" data-fa="img" class="primary" title="把查询结果画成一张图片，可以复制、分享或下载">生成图片</button></div></div>`;
   const shown = F.slice(0, max);
   const list = FV === 'card' ? `<ul class="fcards">${shown.map(x => batchCard(x, dec, sym)).join('')}</ul>`
-    : `<div class="fwrap"><table class="ftab${wide ? ' wide' : ''}"><thead><tr><th class="num">序号</th><th>地址</th><th>结果</th><th class="num">已领取 ${sym}</th><th class="num">次数</th><th>最近领取（北京时间）</th>${hasP ? '<th>S1 用户名</th><th class="num">S1 积分</th>' : ''}${hasNote ? '<th>备注</th>' : ''}</tr></thead><tbody>${shown.map(x => batchTR(x, dec, hasP, hasNote)).join('')}</tbody></table></div>`;
+    : `<div class="fwrap${shown.length > 40 ? ' tall' : ''}"><table class="ftab${hasP ? '' : ' wide'}"><thead><tr><th class="num">序号</th><th>地址</th><th>结果</th><th class="num">已领取 ${sym}</th><th class="num">次数</th><th>最近领取（北京时间）</th>` +
+      `${hasP ? '<th class="f-acct"><div class="al"><span class="an">S1 用户名</span><span class="arp"><span class="ar">S1 排名</span><span class="ap">S1 积分</span></span></div></th>' : ''}${hasNote ? '<th>备注</th>' : ''}</tr></thead><tbody>${shown.map(x => batchTR(x, dec, hasP, hasNote)).join('')}</tbody></table></div>`;
   const more = F.length > max ? `<p class="muted">这里只显示前 ${fmtInt(max)} 条，共 ${fmtInt(F.length)} 条；复制表格和导出 CSV 包含全部。</p>` : '';
-  box.innerHTML = sumP + tools + list + more + (QA.length ? `<p><a href="#list">在下方列表里看每一笔到账</a></p>` : '') + asOf;
+  box.innerHTML = head + sumP + tools + list + more + (QA.length ? `<p><a href="#list">在下方列表里看每一笔到账</a></p>` : '') + tail;
 }
 // 复制（制表符分隔，粘贴到 Excel 正好一列一项）和导出 CSV：当前筛选的全部条目，按粘贴顺序
 function batchLines(sep) {
   const dec = st?.meta?.decimals ?? 18, R = batchRows().filter(FFS[FF][1]);
   const q = sep === '\t' ? v => String(v ?? '').replace(/[\t\r\n]+/g, ' ') : csvQ;
-  const head = ['序号', '地址', '结果', '已领取', '次数', '最近领取(北京时间)', '最近交易', 'S1用户名', 'S1积分', '排名', '备注'];
+  const head = ['序号', '地址', '结果', '已领取', '次数', '最近领取(北京时间)', '最近交易', 'S1用户名', 'S1积分', 'S1排名', '备注'];
   return [head.join(sep)].concat(R.map(x => {
     const e = x.e, r = x.r, got = r && r.n, A = r ? acctsOf(r) : [];
     const res = x.k === 'dup' ? `重复（同 #${e.dupOf}）` : x.k === 'via' ? `已到账（到 ${r.via.join(' | ')}）` : FST[x.k].replace('✓ ', '');
     return [e.seq, e.addr || csvSafe(e.raw), res + (e.st === 'cs' ? '（校验不通过）' : ''), got ? units(r.total, dec, 6).replace(/,/g, '') : '', got ? r.n : '', got ? bjFull(lastTs(r)) : '', got ? r.tx : '',
-      csvSafe(A.map(p => p.name || '').join(' | ')), r ? ptsOf(r) ?? '' : '', r ? rankOf(r) ?? '' : '', csvSafe(noteOf(x))].map(q).join(sep);
+      csvSafe(A.map(p => p.name || '').join(' | ')), A.map(p => p.points ?? '').join(' | '), A.map(p => p.rank ?? '').join(' | '), csvSafe(noteOf(x))].map(q).join(sep);
   }));
+}
+/* ---------- 生成图片：把查询结果画成一张长图（固定浅色），复制、分享或下载后直接发出去 ---------- */
+const SH = {W: 480, P: 20, MAX: 200,
+  sans: 'system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif',
+  mono: 'ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace',
+  c: {bg: '#ffffff', ink: '#101418', muted: '#5b6875', line: '#e3e7eb', soft: '#f4f6f8', hl: '#ffd84a', ok: '#137a52', okbg: '#e3efea', warn: '#9a5b00', warnbg: '#f1e8db', bad: '#b42318', badbg: '#f8e9e8'}};
+function shotRows(dec) {
+  return batchRows().filter(FFS[FF][1]).map(x => {
+    const e = x.e, r = x.r, sub = [], A = r ? acctsOf(r) : [];
+    if (e.st === 'bad') sub.push(e.glued ? '地址后面多了字母，像是抄错了' : `长度不对：0x 后面应为 40 位，这里是 ${e.len} 位`);
+    if (e.st === 'hash') sub.push('这是交易哈希，不是钱包地址');
+    if (e.st === 'none') sub.push('这一行没有认出地址');
+    if (e.st === 'cs') sub.push('大小写校验不通过，可能抄错了一位');
+    return {seq: e.seq, k: x.k, st: x.k === 'dup' ? `重复 #${e.dupOf}` : FST[x.k], addr: e.addr ? shortA(e.addr) : e.raw, mono: /^0x/i.test(e.addr || e.raw), sub,
+      via: x.k === 'via' ? '到账地址 ' + r.via.map(shortA).join('、') : '', note: e.note ? '备注：' + e.note : '',
+      amt: r && r.n ? units(r.total, dec) : '', n: r && r.n ? r.n : 0, last: r && r.n ? bj(lastTs(r)) : '',
+      acc: A.map(p => ({name: p.name || shortA(p.addr), d: [rankTxt(p), p.points != null ? fmtInt(p.points) + ' PP' : ''].filter(Boolean).join(' · ')})),
+      extra: r && r.m && r.m.q ? `${r.m.q} 笔待确认` : r && r.m && r.n && !A.length ? '未匹配' : ''};
+  });
+}
+// 竖版长图，按手机屏幕宽度排版：每条一块（序号、地址、结果 / 数量 / 账号、排名、积分 / 备注）。dry 时只量高度
+function paintShot(ctx, rows, info, dry) {
+  const {W, P, c} = SH, X = W - P, L = P + 30, CW = X - L;
+  const F = (sz, w = 400, mono = false) => `${w} ${sz}px ${mono ? SH.mono : SH.sans}`;
+  const M = (s, font) => { ctx.font = font; return ctx.measureText(s).width; };
+  const T = (s, x, y, font, color, align = 'left') => { if (!dry) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); } };
+  const clip = (s, font, w) => { s = String(s); if (M(s, font) <= w) return s; while (s && M(s + '…', font) > w) s = s.slice(0, -1); return s + '…'; };
+  const wrap = (s, font, w) => { ctx.font = font; const out = []; let line = ''; for (const ch of String(s)) { const t = line + ch; if (line && ctx.measureText(t).width > w) { out.push(line); line = ch; } else line = t; } out.push(line); return out; };
+  const rect = (x, y, w, h, r, fill, stroke) => { if (dry) return; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); } };
+  if (!dry) { ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, info.H); }
+  let y = P;
+  rect(P, y + 2, 5, 22, 2.5, c.hl);
+  T('PREDICT S1 空投领取查询', P + 14, y + 20, F(20, 700), c.ink);
+  y += 32;
+  for (const t of wrap(info.stamp, F(13), W - 2 * P)) { T(t, P, y + 14, F(13), c.muted); y += 19; }
+  y += 10;
+  // 汇总：已领取几个、合计多少（数字加粗），下面是其他计数
+  const sl = [info.s2, info.s3].filter(Boolean).flatMap(t => wrap(t, F(13), W - 2 * P - 28));
+  const bh = 14 + 24 + sl.length * 19 + 10;
+  rect(P, y, W - 2 * P, bh, 10, c.soft);
+  let x = P + 14;
+  for (const [t, b] of info.s1) { const f = F(b ? 18 : 15, b ? 700 : 400); T(t, x, y + 31, f, c.ink); x += M(t, f); }
+  sl.forEach((t, i) => T(t, P + 14, y + 53 + i * 19, F(13), c.muted));
+  y += bh + 6;
+  const pill = {ok: [c.ok, c.okbg], via: [c.ok, c.okbg], maybe: [c.warn, c.warnbg], no: [c.muted, c.soft], dup: [c.muted, null], bad: [c.bad, c.badbg], hash: [c.bad, c.badbg], none: [c.bad, c.badbg]};
+  for (const r of rows) {
+    let yy = y + 14;
+    // 第一行：序号、地址，右边是结果标签
+    const [fg, bg] = pill[r.k] || [c.muted, c.soft], pf = F(13, 700), pw = M(r.st, pf) + 18, af = F(15, 400, r.mono);
+    T(String(r.seq), L - 10, yy + 16, F(13), c.muted, 'right');
+    T(clip(r.addr, af, CW - pw - 10), L, yy + 16, af, ['bad', 'hash', 'none'].includes(r.k) ? c.muted : c.ink);
+    rect(X - pw, yy, pw, 24, 12, bg, bg ? null : c.line);
+    T(r.st, X - pw / 2, yy + 17, pf, fg, 'center');
+    yy += 30;
+    // 领取数量（到了别的地址时写出到账地址）
+    if (r.amt) { const f = F(18, 700); T(r.amt, L, yy + 18, f, c.ink); T(info.sym, L + M(r.amt, f) + 6, yy + 18, F(13), c.muted); yy += 26; }
+    if (r.via) { T(clip(r.via, F(13), CW), L, yy + 14, F(13), c.muted); yy += 20; }
+    // S1 账号：用户名在左，排名和积分在右；放不下时排名、积分换到下一行
+    for (const a of r.acc) {
+      const nf = F(15, 600), df = F(13);
+      if (M(a.name, nf) + 14 + M(a.d, df) <= CW) { T(a.name, L, yy + 16, nf, c.ink); T(a.d, X, yy + 16, df, c.muted, 'right'); yy += 23; }
+      else { for (const t of wrap(a.name, nf, CW)) { T(t, L, yy + 16, nf, c.ink); yy += 21; } T(a.d, X, yy + 14, df, c.muted, 'right'); yy += 21; }
+    }
+    if (r.extra) { T(r.extra, L, yy + 14, F(13, 600), r.extra === '未匹配' ? c.muted : c.warn); yy += 20; }
+    if (!info.hasP && r.n) { T(`${r.n} 笔，最近一笔 ${r.last}`, L, yy + 14, F(13), c.muted); yy += 20; }
+    for (const t of [...r.sub, r.note].filter(Boolean).flatMap(t => wrap(t, F(13), CW))) { T(t, L, yy + 14, F(13), c.muted); yy += 19; }
+    y = yy + 12;
+    if (!dry) { ctx.fillStyle = c.line; ctx.fillRect(P, y - 1, W - 2 * P, 1); }
+  }
+  // 说明
+  y += 14;
+  const notes = [info.capped ? `图里只画了前 ${fmtInt(rows.length)} 条，共 ${fmtInt(info.total)} 条；完整结果请用「导出 CSV」。` : '', ...info.notes].filter(Boolean).flatMap(t => wrap(t, F(12), W - 2 * P));
+  notes.forEach((t, i) => T(t, P, y + 13 + i * 18, F(12), c.muted));
+  y += notes.length * 18;
+  if (info.url) { T(clip(info.url, F(12, 400, true), W - 2 * P), P, y + 19, F(12, 400, true), c.ink); y += 24; }
+  return y + P;
+}
+async function makeShot() {
+  const dec = st.meta.decimals, sym = st.meta.symbol, R = batchRows(), cnt = k => R.filter(FFS[k][1]).length;
+  const got = R.filter(FFS.got[1]), {v: sum, dup: sdup} = sumOnce(got.map(x => x.r)), nBad = R.filter(x => ['bad', 'hash', 'none'].includes(x.e.st)).length;
+  const rows = shotRows(dec), hasP = PTS.size > 0, k = ppK();
+  const info = {sym, hasP, total: rows.length,
+    stamp: `截至北京时间 ${bjFull(tsOf(st.scannedTo))} · BSC 区块 ${fmtInt(st.scannedTo)}`,
+    s1: [['已领取 ', 0], [fmtInt(got.length), 1], [' 个', 0], ...(got.length ? [['，合计 ', 0], [units(sum, dec), 1], [' ' + sym, 0]] : [])],
+    s2: `共 ${fmtInt(R.length)} 条 · 认出 ${fmtInt(QA.length)} 个地址 · 未领取 ${fmtInt(cnt('no'))}` + (cnt('maybe') ? ` · 待确认 ${fmtInt(cnt('maybe'))}` : '') + (cnt('dup') ? ` · 重复 ${fmtInt(cnt('dup'))}` : '') + (nBad ? ` · 不是有效地址 ${fmtInt(nBad)}` : ''),
+    s3: [sdup ? '合计里同一笔到账只算一次' : '', FF !== 'all' ? `下面只列出「${FFS[FF][0]}」的 ${fmtInt(rows.length)} 条` : ''].filter(Boolean).join(' · '),
+    notes: [hasP && MM && k ? `S1 用户名按每一笔到账金额反查（到账 ÷ ${k} ≈ S1 积分），只说明金额和哪个账号吻合。` : '', `数据：BSC 链上发放记录${hasP ? '、Predict S1 积分榜' : ''}。`],
+    url: /^https?:$/.test(location.protocol) ? location.origin + location.pathname : ''};
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'), zh = () => { if ('lang' in ctx) ctx.lang = 'zh-CN'; };   // 中文标点按简体字形画
+  zh();
+  let n = Math.min(rows.length, SH.MAX), H;
+  for (;;) { info.capped = n < rows.length; H = paintShot(ctx, rows.slice(0, n), info, true); if (H <= 20000 || n <= 20) break; n = Math.floor(n * 0.8); }
+  // 清晰度：短图 3 倍（1440 像素宽），长图按画布面积上限（iPhone 约 1,600 万像素）降下来
+  const s = Math.max(1, Math.min(3, Math.floor(Math.sqrt(15e6 / (SH.W * H)) * 4) / 4));
+  c.width = Math.round(SH.W * s); c.height = Math.round(H * s);
+  zh(); ctx.scale(s, s); info.H = H;   // 改了画布大小，绘图状态会重置
+  paintShot(ctx, rows.slice(0, n), info, false);
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('图片生成失败');
+  return {blob, n, total: rows.length, w: c.width, h: c.height};
+}
+let SHOT = null;
+async function openShot(btn) {
+  if (!st || !st.meta || st.scannedTo == null || !QP) return;
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '正在生成…';
+  try {
+    const r = await makeShot();
+    if (SHOT) URL.revokeObjectURL(SHOT.url);
+    const name = `predict-s1-lookup-${bjFull(tsOf(st.scannedTo)).replace(/\D/g, '').slice(0, 12)}.png`;
+    SHOT = {...r, name, url: URL.createObjectURL(r.blob), file: new File([r.blob], name, {type: 'image/png'})};
+    $('shotImg').src = SHOT.url;
+    const copy = !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
+    let share = false; try { share = !!(navigator.canShare && navigator.canShare({files: [SHOT.file]})); } catch {}
+    $('shotCopy').hidden = !copy; $('shotShare').hidden = !share;
+    $('shotNote').textContent = `${r.n < r.total ? `图里只画了前 ${fmtInt(r.n)} 条，共 ${fmtInt(r.total)} 条` : `共 ${fmtInt(r.n)} 条`}，${r.w} × ${r.h} 像素。` +
+      (matchMedia('(hover: none)').matches ? `可以长按图片保存${share ? '，或点「分享」直接发到聊天软件' : ''}。` : `${copy ? '点「复制图片」后可以直接粘贴到聊天里，也可以下载' : '可以下载后发送'}。`);
+    btn.textContent = old;
+    const d = $('shot');
+    if (d.showModal) d.showModal(); else $('shotDl').click();
+  } catch (e) { console.error(e); btn.textContent = old; flash(btn, '生成失败'); }
+  finally { btn.disabled = false; }
 }
 function renderFind() {
   const box = $('fres');
@@ -1811,8 +1979,9 @@ function renderFind() {
   box.hidden = false;
   if (!st || !st.meta || st.scannedTo == null) { box.innerHTML = `<p class="muted">${busy ? '正在同步链上数据，同步完自动显示结果…' : '还没有链上数据，点「同步链上数据」后再查。'}</p>`; return; }
   const dec = st.meta.decimals, sym = esc(st.meta.symbol);
-  const asOf = `<p class="muted">链上数据截至区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）${busy ? '，还在同步更新的区块，结果会自动刷新' : !syncOk && SNAP && st.key === SNAP.key ? `；更新的区块暂时查不到，等后台下次更新（大约每 ${SNAP.every} 分钟）` : $('f_autoRefresh').checked ? '，每分钟自动更新' : '；刚领取的稍后点「同步链上数据」'}。</p>`;
-  if (QA) { renderBatch(box, dec, sym, asOf); return; }
+  const stale = !syncOk && SNAP && st.key === SNAP.key, auto = $('f_autoRefresh').checked;
+  const asOf = `<p class="muted">链上数据截至区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）${busy ? '，还在同步更新的区块，结果会自动刷新' : stale ? `；更新的区块暂时查不到，等后台下次更新（大约每 ${SNAP.every} 分钟）` : auto ? '，每分钟自动更新' : '；刚领取的稍后点「同步链上数据」'}。</p>`;
+  if (QA) { renderBatch(box, dec, sym, asOf, `<p class="muted">${busy ? '还在同步更新的区块，结果会自动刷新' : stale ? `更新的区块暂时查不到，等后台下次更新（大约每 ${SNAP.every} 分钟）` : auto ? '结果每分钟自动更新' : '刚领取的稍后点「同步链上数据」'}。</p>`); return; }
   // 不是完整地址：按用户名找账号，再说下方列表筛出了几条
   const q = Q.toLowerCase(), n = rowsAll().length;
   const accts = PTS.size ? [...PTS.values()].filter(p => (p.name || '').toLowerCase().includes(q)).sort((x, y) => (y.points || 0) - (x.points || 0)) : [];
@@ -1913,7 +2082,14 @@ $('fres').onclick = async e => {
   else if (b.dataset.fv) { FV = b.dataset.fv; ls.set('pa.fview', FV); renderFind(); $('fres').querySelector(`[data-fv="${FV}"]`)?.focus(); }
   else if (b.dataset.fa === 'copy') { const L = batchLines('\t'); flash(b, await copyText(L.join('\n')) ? `已复制 ${fmtInt(L.length - 1)} 行` : '复制失败'); }
   else if (b.dataset.fa === 'csv') saveCSV(batchLines(','), `predict-airdrop-lookup-${FF}.csv`);
+  else if (b.dataset.fa === 'img') openShot(b);
 };
+$('shotCopy').onclick = async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.write([new ClipboardItem({'image/png': SHOT.blob})]); flash(b, '已复制，可以直接粘贴'); } catch { flash(b, '复制失败，请下载'); }
+};
+$('shotShare').onclick = async () => { try { await navigator.share({files: [SHOT.file], title: 'PREDICT S1 空投领取查询'}); } catch {} };
+$('shotDl').onclick = () => { const a = document.createElement('a'); a.href = SHOT.url; a.download = SHOT.name; document.body.appendChild(a); a.click(); a.remove(); };
 window.addEventListener('hashchange', () => applyQ(qFromUrl(), true));
 // 页内链接只滚动，不改网址：网址里的 #q= 留给查询
 document.addEventListener('click', e => {
