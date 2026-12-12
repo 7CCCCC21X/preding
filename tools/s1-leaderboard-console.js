@@ -2,9 +2,11 @@
 // 导出的 CSV 可以在空投进度页「S1 积分与用户名」里导入，也可以放进仓库的 points/ 文件夹
 //
 // 用法：
-//   1. 浏览器打开 https://api.predict.fun/v1/leaderboard （显示 401 之类的报错也没关系，
-//      在这个页面里运行，请求是同一个网站，不受跨域限制）
-//   2. 按 F12 打开控制台（Console），粘贴整段代码，回车，按提示输入你的 Predict API Key
+//   1. 新开一个标签页，地址栏输入 https://api.predict.fun/v1/leaderboard 回车（显示 401 之类的报错也没关系）。
+//      注意不是 predict.fun 主站：主站的安全策略不允许连接 api.predict.fun，会报
+//      “violates the following Content Security Policy directive”
+//   2. 在这个页面按 F12 打开控制台（Console），粘贴整段代码，回车，按提示输入你的 Predict API Key；
+//      没有 Key 就留空直接点确定，先试试不用 Key（接口要求 Key 的话会提示）
 //   3. 跑完自动下载 CSV；控制台会列出前 10 名、积分合计，并用已知账号核对是不是 S1 积分
 //   中途想停：在控制台输入 S1.stop = true，已经拉到的照样导出
 (async () => {
@@ -13,7 +15,13 @@
   const PATH = '/v1/leaderboard';
   const EXTRA = {};                        // 额外查询参数，比如 {season: 1}
   const CHECK = {yeon: 10024028, jjjugo: 1877660, gsadd12: 1068657};   // 已知的 S1 积分，用来核对
-  const KEY = (prompt('Predict API Key（只用于这次请求，不会保存）') || '').trim();
+  if (location.origin !== new URL(BASE).origin) {
+    console.error(`这段代码要在 ${BASE} 的页面里运行，你现在在 ${location.origin}。这个网站的安全策略不允许连接 ${BASE}，所以会报 “violates the following Content Security Policy”。\n请新开一个标签页，地址栏输入 ${BASE}${PATH} 回车（页面显示报错也没关系），在那个页面按 F12，再粘贴运行这段代码。`);
+    return;
+  }
+  const input = prompt('Predict API Key（只用于这次请求，不会保存）。没有 Key 就留空，直接点确定，先试试不用 Key');
+  if (input === null) { console.log('已取消'); return; }
+  const KEY = input.trim();
   const S1 = window.S1 = {stop: false, rows: []};
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const num = v => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[,\s_]/g, '')); return Number.isFinite(n) ? n : null; };
@@ -59,7 +67,7 @@
     retry = 0;
     const text = await r.text();
     if ((r.status === 400 || r.status === 422) && first && !page) { first = ''; console.warn('接口不接受 first=100，改用默认每页条数'); continue; }
-    if (r.status === 401 || r.status === 403) { console.error(`HTTP ${r.status}：API Key 不对或没有权限。${text.slice(0, 160)}`); break; }
+    if (r.status === 401 || r.status === 403) { console.error(`HTTP ${r.status}：${KEY ? 'API Key 不对或没有权限' : '这个接口不填 API Key 不让查，需要填 Key 再运行一次'}。${text.slice(0, 160)}`); break; }
     if (!r.ok) { console.error(`HTTP ${r.status}：${text.slice(0, 200)}`); break; }
     let j; try { j = JSON.parse(text); } catch { console.error('返回的不是 JSON：' + text.slice(0, 200)); break; }
     if (j && j.success === false) { console.error('接口返回失败：' + (j.message || j.error || text.slice(0, 200))); break; }

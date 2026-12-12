@@ -93,7 +93,7 @@
    - 如果提示请求被浏览器拦截（跨域 CORS），部署一个自己的转发（示例见下），把地址填到「跨域代理」，比如 `https://你的-worker.workers.dev/?url={url}`。
    - 接口限流（HTTP 429）或临时出错（5xx）时会自动等待后重试，不用从头再拉。
 2. **导入名单文件**：CSV / TSV / JSON。表头用 `address`/`地址`、`name`/`用户名`、`points`/`积分`、`rank`/`排名`；没有表头时按内容自动识别。
-3. **控制台脚本批量拉取**：[`tools/s1-leaderboard-console.js`](tools/s1-leaderboard-console.js)。浏览器打开 `https://api.predict.fun/v1/leaderboard`（显示报错也没关系），F12 打开控制台，粘贴整段代码回车，输入 API Key，默认拉前 2 万名，跑完自动下载 `predict-s1-top20000.csv`。在这个页面里运行不受跨域限制；限流时自动等待重试；控制台会用几个已知账号的 S1 积分核对拉到的是不是 S1。下载的 CSV 可以在页面里导入，或者放进仓库的 `points/` 文件夹，推送后 Railway 上所有人都能看到用户名和积分。
+3. **控制台脚本批量拉取**：[`tools/s1-leaderboard-console.js`](tools/s1-leaderboard-console.js)。新开一个标签页打开 `https://api.predict.fun/v1/leaderboard`（显示报错也没关系；不要在 predict.fun 主站运行，主站的安全策略不允许连接 api.predict.fun），F12 打开控制台，粘贴整段代码回车，输入 API Key（没有就留空，先试试不用 Key，接口要求 Key 时会提示），默认拉前 2 万名，跑完自动下载 `predict-s1-top20000.csv`。在这个页面里运行不受跨域限制；限流时自动等待重试；控制台会用几个已知账号的 S1 积分核对拉到的是不是 S1。下载的 CSV 可以在页面里导入，或者放进仓库的 `points/` 文件夹，推送后 Railway 上所有人都能看到用户名和积分。
 
 ### 按单笔到账反查账号
 
