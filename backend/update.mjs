@@ -261,19 +261,23 @@ function ingest(o, i) {
     put(S.inn, [parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), fr, big(l.data).toString()]);
   }
 }
-async function probeLogs() {
-  const r = S.ref, f = {address: S.token, fromBlock: hex(r.block), toBlock: hex(r.block), topics: [TRANSFER, S.dists.map(topic)]};
+// 扫描前先用一个区块试每个节点能不能查日志：从头扫时用参考交易所在区块（还要查得到这笔交易），
+// 增量扫描时用这次最早的区块（有的节点只保留最近几百块、有的根本不让查日志）
+async function probeLogs(from) {
+  const r = S.ref, hist = !!r && from <= r.block, blk = hist ? r.block : from;
+  const f = {address: S.token, fromBlock: hex(blk), toBlock: hex(blk), topics: [TRANSFER, S.dists.map(topic)]};
   await Promise.all(usable(true).map(async ep => {
     for (let a = 0; a < 2; a++) {
       try {
         const x = await call(ep, 'eth_getLogs', [f], 20000);
-        if (!Array.isArray(x) || !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
+        if (!Array.isArray(x)) { ep.logs = false; log(`${host(ep.url)}：eth_getLogs 返回格式异常，不用于扫描`); }
+        else if (hist && !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
         return;
       } catch (e) {
         if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs`); return; }
         if (isRate(e)) { log(`${host(ep.url)}：日志探测被限流（${e.message.slice(0, 80)}），扫描时再看`); return; }
         // 连一个区块的日志都查不了（如「limit exceeded」、只保留最近几百块）：不用于扫描
-        if (a) { ep.logs = false; log(`${host(ep.url)}：查不了参考交易所在区块的日志（${e.message.slice(0, 100)}），不用于扫描`); return; }
+        if (a) { ep.logs = false; log(`${host(ep.url)}：查不了${hist ? '参考交易所在区块' : `区块 ${fmtInt(blk)} `}的日志（${e.message.slice(0, 100)}），不用于扫描`); return; }
         await sleep(1000);
       }
     }
@@ -355,7 +359,10 @@ async function loadPrev(name) {
       return await r.json();
     }
     return JSON.parse(await readFile(path.resolve(C.prev, name), 'utf8'));
-  } catch (e) { log(`没有读到上一次的 ${name}（${e.message}），从头开始`); return null; }
+  } catch (e) {
+    if (e.code === 'ENOENT') { if (name === 'data.json') log('还没有上一次的数据，从头开始'); return null; }   // 第一次运行，或还没有积分名单
+    log(`没有读到上一次的 ${name}（${e.message}），从头开始`); return null;
+  }
 }
 // 先写临时文件再改名：常驻服务读到的总是完整的文件
 async function writeJSON(name, obj) {
@@ -395,7 +402,7 @@ async function updateChain(prev) {
   }
   const from = S.scannedTo == null ? S.start : Math.max(S.start, S.scannedTo + 1 - OVERLAP);
   if (from <= target) {
-    if (S.ref && from <= S.ref.block) await probeLogs();
+    await probeLogs(from);
     log(`扫描区块 ${fmtInt(from)} → ${fmtInt(target)}（${fmtInt(target - from + 1)} 块）`);
     await scan(from, target);
   }

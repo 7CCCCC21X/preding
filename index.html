@@ -4,51 +4,80 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PREDICT S1 空投领取进度</title>
-<meta name="description" content="链上实时统计 PREDICT S1 空投发放地址的领取进度，列出全部领取地址，并按地址匹配 S1 积分与用户名。">
+<meta name="description" content="链上实时统计 PREDICT S1 空投发放地址的领取进度，查地址是否已领取，列出全部领取地址，并按每一笔到账反查 S1 积分与账号。">
+<meta property="og:title" content="PREDICT S1 空投领取进度">
+<meta property="og:description" content="BSC 链上实时统计：已发放多少、谁领了、领了多少，粘贴地址就能查。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23ffd84a%27/%3E%3Cpath d=%27M7 23 13 15l5 3 7-10%27 fill=%27none%27 stroke=%27%23101418%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
 <style>
 /* VOICE  冷静、可核对，像一张对账单
    IDEA   发放进度是账面数字，每一行都能点回链上交易核对
    PICTURE 黄色色块里的发放百分比 + 累计发放曲线
    COLOUR and TYPE 白底墨色，唯一的暖黄只给关键数字；系统无衬线，等宽数字
-   LAYOUT 先给数字和曲线，再给统计行、领取地址表；积分数据源和设置放在后面 */
+   LAYOUT 先给进度数字、查地址和曲线，再给统计行、领取地址表；积分数据源和设置放在后面 */
 :root{--bg:#fff;--ink:#101418;--muted:#5b6875;--line:#e3e7eb;--soft:#f4f6f8;--hl:#ffd84a;--ok:#137a52;--bad:#b42318;--warn:#9a5b00;--link:#1d4ed8;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#101418;--ink:#e8edf2;--muted:#97a3b0;--line:#27313b;--soft:#161d24;--ok:#4cc38a;--bad:#f97066;--warn:#f5b041;--link:#8ab4ff}}
+@media (prefers-color-scheme:dark){:root{--bg:#101418;--ink:#e8edf2;--muted:#97a3b0;--line:#27313b;--soft:#19212a;--ok:#4cc38a;--bad:#f97066;--warn:#f5b041;--link:#8ab4ff}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
-.band{padding:clamp(22px,4vw,52px) max(5vw,16px)}
+.band{padding:clamp(20px,3.4vw,44px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(30px,4.2vw,48px);line-height:1.06;margin:.1em 0 .3em;text-wrap:balance;word-break:keep-all;letter-spacing:-.01em}
-h2{font-size:24px;line-height:1.2;margin:0 0 4px}
+h1{font-size:clamp(28px,4vw,46px);line-height:1.06;margin:.1em 0 .25em;text-wrap:balance;word-break:keep-all;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}
 h3{font-size:17px;margin:0 0 10px}
 p{margin:0 0 8px}
 .muted{color:var(--muted)}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.nw{white-space:nowrap}
+/* 顶部：进度数字、查地址、同步状态、累计曲线 */
+.hgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"intro fig" "find ctl";gap:22px clamp(20px,4vw,48px);align-items:start}
+.intro{grid-area:intro}.find{grid-area:find}.ctl{grid-area:ctl}.fig{grid-area:fig;align-self:center}
 .crumb{margin:0;color:var(--muted);font-size:14px}
-.meta{font-size:14px;color:var(--muted);margin-bottom:14px}.meta .mono,.meta a{white-space:nowrap}
-.slab{background:var(--hl);color:#101418;border-radius:14px;padding:18px 20px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:end}
-.big{font-size:clamp(56px,9vw,96px);font-weight:800;line-height:.95;letter-spacing:-.02em;white-space:nowrap}
+.meta{font-size:14px;color:var(--muted);margin-bottom:14px}
+.slab{background:var(--hl);color:#101418;border-radius:14px;padding:14px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 24px;align-items:end}
+.slab .cap{grid-column:1/-1;margin:0 0 4px;font-size:14px;font-weight:600;opacity:.78}
+.big{font-size:clamp(56px,9vw,96px);font-weight:800;line-height:.95;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .big small{font-size:.42em;font-weight:700;margin-left:2px}
-.slab-r{font-size:16px;line-height:1.4;padding-bottom:4px}
-.slab-r div+div{margin-top:8px}
-.slab-r span{display:block;font-size:13px;opacity:.72}
-.slab-r b{display:block;white-space:nowrap}
-.bar{grid-column:1/-1;height:10px;background:rgba(16,20,24,.16);border-radius:99px;overflow:hidden;margin-top:10px}
+.slab-r{display:grid;gap:6px;font-size:16px;line-height:1.35;padding-bottom:4px}
+.slab-r .lb{display:block;font-size:13px;opacity:.72}
+.slab-r b{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{grid-column:1/-1;height:10px;background:rgba(16,20,24,.16);border-radius:99px;overflow:hidden;margin-top:12px}
 .bar i{display:block;height:100%;width:0;background:#101418;border-radius:inherit;transition:width .6s ease}
-.note{margin:10px 0 0;font-size:15px}
+.slab .sfoot{grid-column:1/-1;margin:6px 0 0;font-size:13px;opacity:.72}
+.note{margin:10px 0 0;font-size:14px;color:var(--muted)}
+#hPts{color:var(--ink)}
+.find .fl{display:block;margin:0 0 6px;font-size:15px;font-weight:700;color:var(--ink)}
+.find-row{display:flex;gap:8px}
+.find-row input{flex:1 1 auto;width:auto;border:2px solid var(--ink)}
+.find-row button{flex:none;min-width:5.5em}
+.fres{margin-top:10px;font-size:14px}
+.fres ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fres li{border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:10px;padding:9px 12px}
+.fres li.ok{border-left-color:var(--ok)}
+.fres .st{font-weight:700;margin-right:8px;color:var(--muted)}
+.fres li.ok .st{color:var(--ok)}
+.fres .amt{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.fres .sub{display:block;color:var(--muted);margin-top:2px}
+.fres p{margin:8px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;padding:2px 8px;border-radius:7px;background:var(--soft);font-size:13px;line-height:1.6;color:var(--muted)}
+.chip b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.chip a{color:var(--link)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.ctl .actions{margin-top:0}
 button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button:hover:not(:disabled){border-color:var(--muted)}
 button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+[hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px;cursor:pointer;color:var(--ink)}
 .chk input{width:18px;height:18px;min-height:0;margin:0}
-.status{margin:12px 0 6px;font-size:14px;color:var(--muted);min-height:1.5em;overflow-wrap:anywhere}
+.status{margin:10px 0 0;font-size:14px;color:var(--muted);min-height:1.5em;overflow-wrap:anywhere}
 .status[data-k=ok]{color:var(--ok)}.status[data-k=bad]{color:var(--bad)}.status[data-k=warn]{color:var(--warn)}
-.prog{height:3px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:6px}
 .prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
 .fig{position:relative;min-height:330px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:pan-y;border-radius:6px}
@@ -59,18 +88,22 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);fon
 .fig .hair{stroke:var(--ink);stroke-width:1;opacity:.45}.fig .hdot{fill:var(--bg);stroke:var(--ink);stroke-width:2}
 .tip{position:absolute;top:0;left:0;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;line-height:1.5;white-space:nowrap;box-shadow:0 6px 20px rgba(16,20,24,.14)}
 .tip b{display:block;font-size:16px;color:var(--ink)}.tip span{display:block;color:var(--muted)}
-.stats{padding-top:0}
-.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
-.kpis>div{padding:14px 14px 14px 0}
+/* 统计行 */
+.stats{padding-top:0;padding-bottom:clamp(14px,2vw,24px)}
+.kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.kpis>div{padding:12px 12px 12px 0}
 .kpis span{display:block;font-size:13px;color:var(--muted)}
-.kpis b{display:block;font-size:20px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis b{display:block;font-size:20px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .kpis em{display:block;font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pulse{margin:12px 0 0;font-size:14px;color:var(--muted)}
-.pulse span{display:inline-block;max-width:100%}.pulse b{color:var(--ink);font-weight:600;white-space:nowrap}.pulse .sep{font-style:normal}
-.recon{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.recon{margin:10px 0 0;font-size:13px;color:var(--muted)}
 .recon.ok{color:var(--ok)}.recon.warn{color:var(--warn)}
-#hourly{margin-top:14px}
-.hours{max-width:760px;font-size:14px}.hours td{padding:6px 10px}
+#hourly{margin-top:12px}
+.hours{max-width:860px;font-size:14px}.hours td{padding:5px 10px}
+.hours td.hb{width:28%;padding-inline:2px 14px}
+.hb i{display:block;height:8px;min-width:1px;background:var(--ink);opacity:.55;border-radius:0 4px 4px 0}
+/* 领取地址 */
+#list{padding-top:12px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 2px}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;resize:vertical}
@@ -86,7 +119,11 @@ th.num{text-align:right}
 th .sk{font:inherit;color:inherit;background:none;border:0;padding:4px 0;min-height:0;border-radius:4px;white-space:nowrap}
 th .sk:hover,th[aria-sort] .sk{color:var(--ink)}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+#tb>tr:not(.det):hover>td{background:var(--soft)}
 td.nm{max-width:16em;overflow-wrap:anywhere}
+.nopts :is(th,td):is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(9)){display:none}
+.af{display:none}
+@media (min-width:1000px){.nopts .af{display:inline}.nopts .as{display:none}}
 .lnk{min-height:30px;padding:0;border:0;background:none;color:var(--link);font-size:15px;white-space:nowrap}
 .cp{min-height:0;margin-left:8px;padding:1px 7px;font-size:12px;border-radius:6px;color:var(--muted);vertical-align:1px}
 @media (hover:hover){.cp{opacity:0}tr:hover .cp,.cp:focus-visible{opacity:1}}
@@ -100,31 +137,57 @@ tr.det td{background:var(--soft);padding:10px 14px}
 .mk{display:inline-block;font-size:12px;line-height:1.45;padding:0 6px;border:1px solid currentColor;border-radius:6px;white-space:nowrap}
 .mk.q{color:var(--warn)}.mk.no{color:var(--muted)}
 .via{display:block;font-size:12px;color:var(--muted)}
-#top10{margin:4px 0 8px}
-.t10{margin:10px 0 0;padding-left:1.7em;display:grid;gap:10px;font-size:14px}
-.t10 ul{margin:3px 0 0;padding-left:1.1em;color:var(--muted);display:grid;gap:2px}
-.t10 b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#top10{margin:6px 0 4px}
+.t10{list-style:none;margin:2px 0 8px;padding:0;font-size:14px}
+.t10>li{display:grid;grid-template-columns:1.8em 8.4em 8.6em 4.2em minmax(0,1fr);gap:2px 12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.t10>li:last-child{border-bottom:0}
+.t10 .r{color:var(--muted);text-align:right}
+.t10 .s{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.t10 .n{color:var(--muted);white-space:nowrap}
+.t10 .chips{margin:0}
 .card.wide{grid-column:1/-1}
 .empty{text-align:center;color:var(--muted);padding:28px}
 .pager{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:14px;color:var(--muted)}
+/* 积分名单与设置 */
 .alt{background:var(--soft)}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:16px;align-items:start}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px}
 label{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}
 label input,label textarea{margin-top:4px}
 details{border-top:1px solid var(--line)}
-summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none}
+summary::-webkit-details-marker{display:none}
+/* 折叠箭头：display:flex 的 summary 不显示浏览器自带的三角，自己画一个，展开时转向下 */
+summary::before{content:"";flex:none;width:6px;height:6px;margin:0 3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+details[open]>summary::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){summary::before{transition:none}}
+details.adv{border:0;margin:0 0 6px}
+.adv summary{min-height:36px;font-size:14px;color:var(--muted)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin-top:6px}
 pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;overflow:auto;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .foot{font-size:14px;color:var(--muted)}
-@media (max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.cards,.grid2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:900px){.hgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "find" "ctl" "fig"}.cards,.grid2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{min-height:250px}.slab{grid-template-columns:minmax(0,1fr)}
-  .pulse span{display:block}.pulse .sep{display:none}
-  table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
-  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start;max-width:none}
-  .stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--muted);white-space:normal}
-  .stack td:empty{display:none}.stack tr.det td{padding:10px}.stack tr.det td::before,.stack td.empty::before{content:none}.stack td.empty{padding:20px 0}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{min-height:250px}.slab{grid-template-columns:minmax(0,1fr)}.slab-r{padding-top:6px}
+  .find-row button{min-width:4.2em;padding:0 12px}
+  .t10>li{grid-template-columns:1.6em minmax(0,1fr) auto}.t10 .n{display:none}.t10 .chips{grid-column:2/-1}
+  table{font-size:14px}
+  /* 手机上每个地址一张小卡片：序号、地址、数量一行，次数和时间一行，账号和积分在下面 */
+  .stack thead{display:none}
+  .stack tr{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+  .stack td{display:block;border:0;padding:0;max-width:none;text-align:start}
+  .stack td:nth-child(1){grid-row:1/3;color:var(--muted)}
+  .stack td:nth-child(2){grid-column:2}
+  .stack td:nth-child(6){grid-column:3;grid-row:1;text-align:end;font-weight:600}
+  .stack td:nth-child(7){grid-column:2;grid-row:2}
+  .stack td:nth-child(8){grid-column:3;grid-row:2;text-align:end;font-size:13px}
+  .stack td:is(:nth-child(3),:nth-child(4),:nth-child(5)){font-size:13px}
+  .stack td:nth-child(3){grid-column:2/4}.stack td:nth-child(4){grid-column:2}.stack td:nth-child(5){grid-column:3;text-align:end}.stack td:nth-child(9){display:none}
+  .stack td:is(:nth-child(3),:nth-child(4),:nth-child(5))::before{content:attr(data-l) "　";color:var(--muted)}
+  .stack tr.det{display:block;padding:0 0 10px}.stack tr.det td{display:block;padding:10px}
+  .stack td.empty{grid-column:1/-1;grid-row:auto;padding:20px 0;text-align:center;color:var(--muted)}
+  #tb>tr:not(.det):hover>td{background:none}
 }
 @media (prefers-color-scheme:dark){.tip{box-shadow:0 6px 20px rgba(0,0,0,.5)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -132,29 +195,41 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 </head>
 <body>
 <header class="band hero">
-  <div class="wrap">
-    <div>
+  <div class="wrap hgrid">
+    <div class="intro">
       <p class="crumb">BNB Chain · 链上 Transfer 事件实时统计 · 非官方工具</p>
       <h1>PREDICT S1 空投领取进度</h1>
       <p class="meta" id="meta">发放地址与代币信息同步后显示</p>
       <div class="slab">
+        <p class="cap">发放地址已发出</p>
         <div class="big"><span id="pct">—</span><small>%</small></div>
         <div class="slab-r">
-          <div><span>已发放</span><b id="hDist">—</b></div>
-          <div><span>地址总额（已发放 + 剩余）</span><b id="hBase">—</b></div>
+          <div><span class="lb">已发放</span><b><span id="sDist">—</span> <span class="sym">PREDICT</span></b></div>
+          <div><span class="lb">剩余（地址余额）</span><b><span id="sBal">—</span> <span class="sym">PREDICT</span></b></div>
         </div>
         <div class="bar" aria-hidden="true"><i id="hBar"></i></div>
+        <p class="sfoot" id="hBase">地址总额（已发放 + 剩余）同步后显示</p>
       </div>
       <p class="note" id="hS1">占 S1 空投总额的比例同步后显示</p>
       <p class="note" id="hPts" hidden></p>
+    </div>
+    <form class="find" id="find" role="search" autocomplete="off">
+      <label class="fl" for="qTop">查地址是否已领取</label>
+      <div class="find-row">
+        <input id="qTop" type="search" placeholder="粘贴地址（可多个）或输入用户名" enterkeyhint="search" spellcheck="false">
+        <button class="primary" type="submit">查询</button>
+      </div>
+      <div class="fres" id="fres" aria-live="polite" hidden></div>
+    </form>
+    <div class="ctl">
       <div class="actions">
-        <button id="btnSync" class="primary">同步链上数据</button>
-        <button id="btnStop" disabled>停止</button>
-        <button id="btnCopy" disabled title="复制一段进度文字，方便发到群里">复制进度文字</button>
+        <button id="btnSync" type="button">同步链上数据</button>
+        <button id="btnStop" type="button" hidden>停止</button>
+        <button id="btnCopy" type="button" disabled title="复制一段进度文字，方便发到群里">复制进度文字</button>
         <label class="chk"><input type="checkbox" id="f_autoRefresh"> 每分钟自动刷新</label>
       </div>
       <p class="status" id="status" role="status">准备中…</p>
-      <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+      <div class="prog" id="progBox" aria-hidden="true" hidden><i id="prog"></i></div>
     </div>
     <div class="fig"><svg id="chart" role="img" tabindex="0" aria-label="累计发放曲线"></svg><div class="tip" id="tip" hidden></div></div>
   </div>
@@ -162,21 +237,21 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
 
 <section class="band stats">
   <div class="wrap kpis">
-    <div><span>累计发放</span><b id="sDist">—</b></div>
-    <div><span>地址剩余</span><b id="sBal">—</b></div>
     <div><span>领取地址（去重）</span><b id="sAddr">—</b></div>
     <div><span>批量发放交易</span><b id="sTx">—</b></div>
     <div><span>代币转账笔数</span><b id="sXfer">—</b></div>
     <div><span>最近一笔发放</span><b id="sLast">—</b><em id="sLastB"></em><em id="sLastR"></em></div>
+    <div id="w0" hidden><span>近 10 分钟发放</span><b>—</b><em></em></div>
+    <div id="w1" hidden><span>近 1 小时发放</span><b>—</b><em></em></div>
+    <div id="w2" hidden><span>近 24 小时发放</span><b>—</b><em></em></div>
   </div>
   <div class="wrap">
-    <p class="pulse" id="pulse"></p>
     <p class="recon" id="recon"></p>
     <details id="hourly">
       <summary>每小时发放明细</summary>
       <div class="scroll">
         <table class="hours">
-          <thead><tr><th>时段（北京时间）</th><th class="num">发放</th><th class="num">新增领取地址</th><th class="num">累计发放</th></tr></thead>
+          <thead><tr><th>时段（北京时间）</th><th class="num">发放</th><th aria-hidden="true"></th><th class="num">新增领取地址</th><th class="num">累计发放</th></tr></thead>
           <tbody id="hb"></tbody>
         </table>
       </div>
@@ -184,17 +259,18 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   </div>
 </section>
 
-<section class="band" id="list" style="padding-top:8px">
+<section class="band" id="list">
   <div class="wrap">
     <h2>领取地址</h2>
-    <p class="muted" id="cover">尚未载入 S1 积分名单，账号和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。</p>
+    <p class="muted" id="cover"></p>
     <details id="top10" open hidden>
-      <summary>收款最多的 10 个地址：逐笔到账明细</summary>
+      <summary>收款最多的 10 个地址 · 逐笔到账</summary>
+      <p class="hint" id="t10hint"></p>
       <ol class="t10" id="t10"></ol>
     </details>
     <div class="toolbar">
-      <input id="q" type="search" placeholder="搜索地址或用户名，可一次粘贴多个地址" autocomplete="off" aria-label="搜索地址或用户名，可一次粘贴多个地址">
-      <div class="seg"><button id="vGot" class="on">已领取</button><button id="vMiss">名单中未领取</button></div>
+      <input id="q" type="search" placeholder="筛选地址或用户名，可一次粘贴多个地址" autocomplete="off" aria-label="筛选地址或用户名，可一次粘贴多个地址">
+      <div class="seg" id="vSeg"><button id="vGot" class="on">已领取</button><button id="vMiss">名单中未领取</button></div>
       <select id="sort" aria-label="排序">
         <option value="amt">按已领取数量</option>
         <option value="pts">按 S1 积分</option>
@@ -209,7 +285,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     </div>
     <p class="qinfo" id="qinfo" hidden></p>
     <div class="scroll">
-      <table class="stack">
+      <table class="stack" id="tbl">
         <thead><tr><th class="num">#</th><th>领取地址</th><th>账号</th><th class="num" data-k="pts"><button class="sk">S1 积分</button></th><th class="num" data-k="rank"><button class="sk">排名</button></th><th class="num" data-k="amt"><button class="sk">已领取</button></th><th class="num" data-k="n"><button class="sk">次数</button></th><th data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
         <tbody id="tb"></tbody>
       </table>
@@ -226,13 +302,16 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     <div class="cards">
       <div class="card">
         <h3>从 Predict API 拉取</h3>
-        <label>API 地址<input id="f_apiBase" autocomplete="off"></label>
-        <label>接口路径<input id="f_apiPath" autocomplete="off"></label>
-        <label>附加查询参数（可选）<input id="f_apiParams" placeholder="例如 season=1" autocomplete="off"></label>
         <label>API Key（以 x-api-key 请求头发送）<input id="f_apiKey" type="password" autocomplete="off"></label>
         <label class="chk"><input type="checkbox" id="f_rememberKey"> 在本机记住 Key</label>
-        <label>跨域代理（可选，{url} 会替换成接口地址）<input id="f_apiProxy" placeholder="https://你的代理/?url={url}" autocomplete="off"></label>
-        <div class="actions"><button id="btnApi" class="primary">拉取积分榜</button><button id="btnApiStop" disabled>停止</button></div>
+        <details class="adv" id="apiAdv">
+          <summary>接口地址、查询参数、跨域代理</summary>
+          <label>API 地址<input id="f_apiBase" autocomplete="off"></label>
+          <label>接口路径<input id="f_apiPath" autocomplete="off"></label>
+          <label>附加查询参数（可选）<input id="f_apiParams" placeholder="例如 season=1" autocomplete="off"></label>
+          <label>跨域代理（可选，{url} 会替换成接口地址）<input id="f_apiProxy" placeholder="https://你的代理/?url={url}" autocomplete="off"></label>
+        </details>
+        <div class="actions"><button id="btnApi" class="primary">拉取积分榜</button><button id="btnApiStop" hidden>停止</button></div>
         <p class="status" id="apiStatus"></p>
       </div>
       <div class="card">
@@ -316,7 +395,7 @@ const DEF = {
   ppTol: '',
   profileUrl: '',
   rememberKey: false,
-  autoRefresh: false
+  autoRefresh: true
 };
 const KEYS = Object.keys(DEF), SK = 'pa.settings.v1', RK = 'pa.ref.v1';
 
@@ -597,19 +676,23 @@ function ingest(o, i) {
     put(st.inn, [parseInt(l.blockNumber, 16), l.transactionHash.toLowerCase(), parseInt(l.logIndex, 16), fr, l.data]);
   }
 }
-async function probeLogs() {
-  const r = st.ref, f = {address: st.token, fromBlock: hex(r.block), toBlock: hex(r.block), topics: [TRANSFER, st.dists.map(topic)]};
+// 扫描前先用一个区块试每个节点能不能查日志：从头扫时用参考交易所在区块（还要查得到这笔交易），
+// 增量扫描时用这次最早的区块（有的节点只保留最近几百块、有的根本不让查日志）
+async function probeLogs(from) {
+  const r = st.ref, hist = !!r && from <= r.block, blk = hist ? r.block : from;
+  const f = {address: st.token, fromBlock: hex(blk), toBlock: hex(blk), topics: [TRANSFER, st.dists.map(topic)]};
   await Promise.all(usable(true).map(async ep => {
     for (let a = 0; a < 2; a++) {
       try {
         const x = await call(ep, 'eth_getLogs', [f], 15000);
-        if (!Array.isArray(x) || !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
+        if (!Array.isArray(x)) { ep.logs = false; log(`${host(ep.url)}：eth_getLogs 返回格式异常，不用于扫描`); }
+        else if (hist && !x.some(l => String(l.transactionHash).toLowerCase() === r.tx)) { ep.logs = false; log(`${host(ep.url)}：查不到参考交易的日志（可能裁剪了历史数据），不用于扫描`); }
         return;
       } catch (e) {
         if (isNoLogs(e)) { ep.logs = false; log(`${host(ep.url)}：不支持 eth_getLogs`); return; }
         if (isRate(e)) { log(`${host(ep.url)}：日志探测被限流（${e.message.slice(0, 80)}），扫描时再看`); return; }
         // 连一个区块的日志都查不了（如「limit exceeded」、只保留最近几百块）：不用于扫描
-        if (a) { ep.logs = false; log(`${host(ep.url)}：查不了参考交易所在区块的日志（${e.message.slice(0, 100)}），不用于扫描`); return; }
+        if (a) { ep.logs = false; log(`${host(ep.url)}：查不了${hist ? '参考交易所在区块' : `区块 ${fmtInt(blk)} `}的日志（${e.message.slice(0, 100)}），不用于扫描`); return; }
         await sleep(1000);
       }
     }
@@ -668,7 +751,8 @@ async function sync() {
   busy = true; stopReq = false; setBusy(true); prog(0);
   let c = cfg(); saveSettings();
   try {
-    if (await loadSnapshot()) { loadPtsSnap(); render(); c = cfg(); }
+    if (!syncOk && await loadSnapshot()) { loadPtsSnap(); render(); c = cfg(); }
+    else if (Date.now() - ptsAt > 600000) loadPtsSnap();
     const D = dists(c);
     if (!D.length) throw new Error('请在「设置」里填写发放地址');
     if (c.token && !isAddr(c.token)) throw new Error('代币合约地址格式不对');
@@ -700,7 +784,7 @@ async function sync() {
     // 增量同步时回看最后 OVERLAP 个区块：公共节点背后常有落后几块的机器，可能漏掉最新区块里的日志；已有记录按交易和 logIndex 去重
     const from = st.scannedTo == null ? st.start : Math.max(st.start, st.scannedTo + 1 - OVERLAP);
     if (from <= target) {
-      if (st.ref && from <= st.ref.block) await probeLogs();
+      await probeLogs(from);
       log(`扫描区块 ${fmtInt(from)} → ${fmtInt(target)}（${fmtInt(target - from + 1)} 块${st.scannedTo != null && from <= st.scannedTo ? `，含回看已扫过的 ${fmtInt(st.scannedTo - from + 1)} 块` : ''}）`);
       await scan(from, target);
     }
@@ -709,10 +793,10 @@ async function sync() {
       try { st.balance = (await balanceOf(D, hex(st.scannedTo))).toString(); st.balExact = true; st.balBlock = st.scannedTo; }
       catch (e) { st.balance = (await balanceOf(D, 'latest')).toString(); st.balExact = false; st.balBlock = null; log('按区块读余额失败，改用最新余额：' + e.message); }
     }
-    st.updated = Date.now(); persist(); prog(1);
+    st.updated = Date.now(); persist(); prog(1); syncOk = !stopReq;
     status(stopReq ? `已停止，数据同步到区块 ${fmtInt(st.scannedTo)}` : `已同步到区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）`, stopReq ? '' : 'ok');
   } catch (e) {
-    console.error(e); log('同步失败：' + e.message);
+    console.error(e); log('同步失败：' + e.message); syncOk = false;
     const rpcErr = /RPC|节点|eth_getLogs/.test(e.message);
     if (SNAP && st && st.key === SNAP.key && st.meta && st.scannedTo != null) status(`正在显示后台数据（区块 ${fmtInt(st.scannedTo)}，北京时间 ${bjFull(tsOf(st.scannedTo))}）。浏览器${rpcErr ? '连不上 RPC 节点' : '补查最新区块时出错'}，之后的区块等后台下次更新（大约每 ${SNAP.every} 分钟）。`, 'warn');
     else { status('同步失败：' + e.message, 'bad'); if (rpcErr) $('settings').open = true; }
@@ -720,7 +804,7 @@ async function sync() {
 }
 
 /* ---------- 后台数据：后台定时生成的 data.json / points.json ---------- */
-let SNAP = null, snapTag = '', ptsTag = '', snapAt = 0, noSnapOnce = false, ptsCleared = false;
+let SNAP = null, snapTag = '', ptsTag = '', snapAt = 0, ptsAt = 0, syncOk = false, noSnapOnce = false, ptsCleared = false;
 const CHAIN = ['distributor', 'refTx', 'token', 'startTime', 'startBlock'];
 const pickChain = o => CHAIN.map(k => String(o[k] || '').trim().toLowerCase()).join('|');
 function snapURL(name) {
@@ -767,6 +851,7 @@ async function loadSnapshot(force) {
 async function loadPtsSnap() {
   const u = snapURL('points.json');
   if (!u) return;
+  ptsAt = Date.now();
   let r, j;
   try { r = await fetch(u, {cache: 'no-cache'}); if (!r.ok) return; } catch { return; }
   const tag = r.headers.get('etag') || r.headers.get('last-modified') || '';
@@ -782,7 +867,7 @@ async function loadPtsSnap() {
 }
 function setBusy(b) {
   $('btnSync').disabled = b; $('btnSync').textContent = b ? '同步中…' : '同步链上数据';
-  $('btnStop').disabled = !b; $('btnSave').disabled = b; $('btnReset').disabled = b;
+  $('btnStop').hidden = !b; $('progBox').hidden = !b; $('btnSave').disabled = b; $('btnReset').disabled = b;
 }
 // 自动刷新：页面在后台时不刷新，切回来再补一次，省公共节点的额度
 let pend = false;
@@ -931,54 +1016,82 @@ function renderMInfo() {
   } else t = '还没有能用来校准的样本（收款地址只收到一笔，且地址本身在名单里、金额对得上）。';
   el.textContent = t + `当前容差 ±${fmtTol(MM.tol)} PP（${MM.auto ? (MM.n >= 10 ? '按样本自动校准' : '样本不足，先用默认值') : '手动设置'}）。`;
 }
+// 一笔到账的小标签：金额，加上对上的账号；没有名单时给推算的 S1 积分
+const ppK = () => { const k = num(cfg().ppRate); return k > 0 ? k : null; };
+function chipHTML(t, dec, k) {
+  const v = big(t[4]), amt = `<b>${units(v, dec)}</b>`, m = MM && MM.T.get(tkey(t)), est = x => `≈ ${fmtInt(x)} PP`;
+  if (m) {
+    if (m.s === 'ok') return `<span class="chip">${amt}→ ${acctHTML(m.acct)} ${fmtInt(m.acct.points)} PP</span>`;
+    if (m.s === 'none') return `<span class="chip">${amt}${est(m.est)} <span class="mk no">未匹配</span></span>`;
+    return `<span class="chip">${amt}${est(m.est)} <span class="mk q">待确认</span></span>`;
+  }
+  return `<span class="chip">${amt}${k ? est(tokAmt(v, dec) / k) : ''}</span>`;
+}
+function chipsHTML(items, dec, max) {
+  const cmp = (x, y) => (y > x) - (y < x), k = ppK(), l = items.slice().sort((x, y) => cmp(big(x[4]), big(y[4]))), n = l.length > max + 1 ? max : l.length;
+  return l.slice(0, n).map(t => chipHTML(t, dec, k)).join('') + (l.length > n ? `<span class="chip">另 ${fmtInt(l.length - n)} 笔</span>` : '');
+}
 function renderTop10() {
   const box = $('top10');
   box.hidden = !st || !st.meta || !AGG.size;
   if (box.hidden || !box.open) return;
-  const dec = st.meta.decimals, sym = esc(st.meta.symbol), cmp = (x, y) => (y > x) - (y < x);
+  const dec = st.meta.decimals, cmp = (x, y) => (y > x) - (y < x);
   const top = [...AGG.values()].sort((a, b) => cmp(a.total, b.total) || (a.addr < b.addr ? -1 : 1)).slice(0, 10);
-  $('t10').innerHTML = top.map(r => {
-    const items = r.items.slice().sort((x, y) => cmp(big(x[4]), big(y[4]))), more = items.length - 8;
-    return `<li><div><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}">${shortA(r.addr)}</a> 合计 <b>${units(r.total, dec)}</b> ${sym}，${r.n} 笔</div><ul>${items.slice(0, 8).map(t => `<li><b>${units(big(t[4]), dec)}</b> ${matchHTML(t)}</li>`).join('')}${more > 0 ? `<li>还有 ${more} 笔，在下面的表格里展开「次数」查看</li>` : ''}</ul></li>`;
-  }).join('');
+  $('t10hint').textContent = '一个收款地址可能收到好几个账号的空投，所以逐笔列出' + (MM ? '，每一笔后面是金额对上的账号。' : ppK() ? '。≈ 后面是按「单笔到账 ÷ 系数」推算的 S1 积分，载入积分名单后显示对上的账号。' : '。');
+  $('t10').innerHTML = top.map((r, i) => `<li><span class="r">${i + 1}</span>${addrA(r.addr)}<span class="s">${units(r.total, dec)}</span><span class="n">${r.n} 笔</span><div class="chips">${chipsHTML(r.items, dec, 6)}</div></li>`).join('');
 }
 const lastTs = r => r.ts || tsOf(r.last);
 const progPct = () => SUM && SUM.funded != null && SUM.funded > 0n ? pctOf(SUM.dist, SUM.funded) : null;
 function blank() {
-  for (const id of ['pct', 'hDist', 'hBase', 'sDist', 'sBal', 'sAddr', 'sTx', 'sXfer', 'sLast']) $(id).textContent = '—';
-  for (const id of ['sLastB', 'sLastR', 'recon', 'refInfo', 'pulse']) $(id).textContent = '';
+  for (const id of ['pct', 'sDist', 'sBal', 'sAddr', 'sTx', 'sXfer', 'sLast']) $(id).textContent = '—';
+  for (const id of ['sLastB', 'sLastR', 'recon', 'refInfo']) $(id).textContent = '';
+  for (const i of [0, 1, 2]) $('w' + i).hidden = true;
   $('hBar').style.width = '0'; document.title = TITLE; $('btnCopy').disabled = true;
+  $('hBase').textContent = '地址总额（已发放 + 剩余）同步后显示';
   $('meta').textContent = '发放地址与代币信息同步后显示'; $('hS1').textContent = '占 S1 空投总额的比例同步后显示';
 }
 function render() {
   if (st && st.meta) compute(); else { AGG = new Map(); SUM = null; MM = null; }
   renderPtsSum();
   $('csv2').disabled = !st || !st.meta || !AGG.size;
-  if (!st || !st.meta) { blank(); renderTable(); renderTop10(); drawChart(); renderHours(); return; }
+  // 没有积分名单时收起账号、积分、排名这些空列，「名单中未领取」和按积分排序也用不上
+  const hasP = PTS.size > 0;
+  $('tbl').classList.toggle('nopts', !hasP); $('vSeg').hidden = !hasP;
+  for (const o of $('sort').options) o.hidden = o.disabled = !hasP && ['pts', 'rank', 'ratio'].includes(o.value);   // iOS 不认 hidden 的选项，一并禁用
+  if (!hasP) { if (view === 'miss') { view = 'got'; $('vGot').classList.add('on'); $('vMiss').classList.remove('on'); } if (['pts', 'rank', 'ratio'].includes(sortK)) { sortK = 'amt'; sortD = -1; $('sort').value = 'amt'; $('dir').textContent = '↓ 降序'; } }
+  if (!st || !st.meta) { blank(); renderTable(); renderTop10(); drawChart(); renderHours(); renderFind(); return; }
   const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg(), p = progPct();
-  $('meta').innerHTML = `发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')} · 代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span>`;
-  $('hDist').textContent = `${units(S.dist, dec)} ${sym}`;
-  if (p != null) { $('pct').textContent = p.toFixed(2); $('hBase').textContent = `${units(S.funded, dec)} ${sym}`; $('hBar').style.width = Math.min(100, p) + '%'; }
-  else { $('pct').textContent = '—'; $('hBase').textContent = '—'; $('hBar').style.width = '0'; }
+  $('meta').innerHTML = `<span class="nw">发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')}</span> · <span class="nw">代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span></span>`;
+  for (const e of document.querySelectorAll('.sym')) e.textContent = sym;
+  $('sDist').textContent = units(S.dist, dec);
+  $('sBal').textContent = S.bal != null ? units(S.bal, dec) : '—';
+  if (p != null) { $('pct').textContent = p.toFixed(2); $('hBase').textContent = `地址总额 ${units(S.funded, dec)} ${sym}（已发放 + 剩余）`; $('hBar').style.width = Math.min(100, p) + '%'; }
+  else { $('pct').textContent = '—'; $('hBase').textContent = '地址余额还没读到，暂时算不出百分比'; $('hBar').style.width = '0'; }
   document.title = p != null ? `${p.toFixed(2)}% · ${TITLE}` : TITLE;
   const s1 = num(c.s1Total);
   if (s1 > 0) {
     const s1raw = BigInt(Math.round(s1)) * 10n ** BigInt(dec);
     $('hS1').textContent = `占 S1 空投总额 ${cn(s1)} 的 ${pctOf(S.dist, s1raw).toFixed(2)}%。S1 还有币安 Alpha 入账和分期发放，单看这个地址不代表全站领取率。`;
   }
-  $('sDist').textContent = units(S.dist, dec);
-  $('sBal').textContent = S.bal != null ? units(S.bal, dec) : '—';
   $('sAddr').textContent = fmtInt(AGG.size);
   $('sTx').textContent = fmtInt(S.txs);
   $('sXfer').textContent = fmtInt(S.n);
   if (S.last) { $('sLast').innerHTML = `<a href="${scan$('tx', S.last[1])}" target="_blank" rel="noopener">${bj(S.last[5] || tsOf(S.last[0]))}</a>`; $('sLastB').textContent = `区块 ${fmtInt(S.last[0])}`; }
   else { $('sLast').textContent = '—'; $('sLastB').textContent = ''; }
   tick();
-  $('pulse').innerHTML = S.W.length ? S.W.map((w, i) => `<span>${w.label}${w.v ? `发放 <b>${units(w.v, dec)}</b> ${esc(sym)}，新增 <b>${fmtInt(w.a)}</b> 个领取地址` : '没有发放'}${i < S.W.length - 1 ? '<i class="sep">；</i>' : ''}</span>`).join('') + `<span>（按最新区块时间 ${bj(S.now)} 往前算）</span>` : '';
+  // 近期发放：扫描范围完整覆盖的时间窗才显示
+  WINS.forEach(([sec], i) => {
+    const el = $('w' + i), w = S.W.find(x => x.s === sec);
+    el.hidden = !w;
+    if (!w) return;
+    el.querySelector('b').textContent = units(w.v, dec);
+    el.querySelector('em').textContent = w.v ? `新增 ${fmtInt(w.a)} 个领取地址` : '没有发放';
+    el.title = `按最新区块时间 ${bj(S.now)} 往前算`;
+  });
   $('btnCopy').disabled = st.scannedTo == null;
   renderRecon(dec, sym);
   if (st.ref) $('refInfo').innerHTML = `参考交易在区块 ${fmtInt(st.ref.block)}，含 ${st.ref.n} 笔 ${esc(sym)} 转出，合计 ${units(BigInt(st.ref.sum), dec)}，收款地址 ${st.ref.to} 个。代币合约 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener" class="mono">${st.token}</a>，扫描起点区块 ${fmtInt(st.start)}。`;
-  drawChart(); renderTable(); renderTop10(); renderHours();
+  drawChart(); renderTable(); renderTop10(); renderHours(); renderFind();
 }
 // 「多久之前」按本机时钟算，每 15 秒刷新一次
 function tick() { const l = SUM && SUM.last; $('sLastR').textContent = l ? rel(l[5] || tsOf(l[0])) : ''; }
@@ -986,13 +1099,13 @@ setInterval(tick, 15000);
 function renderHours() {
   const tb = $('hb');
   if (!$('hourly').open) return;
-  if (!SUM || !SUM.hrs.size) { tb.innerHTML = `<tr><td colspan="4" class="empty">${SUM ? '扫描范围内还没有发放记录。' : '同步后显示。'}</td></tr>`; return; }
+  if (!SUM || !SUM.hrs.size) { tb.innerHTML = `<tr><td colspan="5" class="empty">${SUM ? '扫描范围内还没有发放记录。' : '同步后显示。'}</td></tr>`; return; }
   const dec = st.meta.decimals, ks = [...SUM.hrs.keys()], k0 = Math.min(...ks), k1 = Math.max(Math.max(...ks), Math.floor((SUM.now + 28800) / 3600));
-  const rows = []; let cum = 0n;
-  for (let k = k0; k <= k1; k++) { const h = SUM.hrs.get(k) || {v: 0n, a: 0}; cum += h.v; rows.push({k, v: h.v, a: h.a, cum}); }
+  const rows = []; let cum = 0n, max = 0n;
+  for (let k = k0; k <= k1; k++) { const h = SUM.hrs.get(k) || {v: 0n, a: 0}; cum += h.v; if (h.v > max) max = h.v; rows.push({k, v: h.v, a: h.a, cum}); }
   tb.innerHTML = rows.reverse().slice(0, 240).map(h => {
-    const s = h.k * 3600 - 28800, live = SUM.now >= s && SUM.now < s + 3600;
-    return `<tr><td>${bjHM(s, true)}–${live ? bjHM(SUM.now) + '（进行中）' : bjHM(s + 3600)}</td><td class="num">${h.v ? units(h.v, dec) : '<span class="muted">0</span>'}</td><td class="num">${fmtInt(h.a)}</td><td class="num">${units(h.cum, dec)}</td></tr>`;
+    const s = h.k * 3600 - 28800, live = SUM.now >= s && SUM.now < s + 3600, w = max ? Number(h.v * 10000n / max) / 100 : 0;
+    return `<tr><td>${bjHM(s, true)}–${live ? bjHM(SUM.now) + '（进行中）' : bjHM(s + 3600)}</td><td class="num">${h.v ? units(h.v, dec) : '<span class="muted">0</span>'}</td><td class="hb" aria-hidden="true">${h.v ? `<i style="width:${w}%"></i>` : ''}</td><td class="num">${fmtInt(h.a)}</td><td class="num">${units(h.cum, dec)}</td></tr>`;
   }).join('');
 }
 function renderRecon(dec, sym) {
@@ -1001,7 +1114,7 @@ function renderRecon(dec, sym) {
   if (S.bal == null || !st.balExact || st.balBlock !== st.scannedTo) msg = busy ? '同步中，完成后对账。' : (S.bal != null ? '余额读的是最新区块，暂不对账；重新同步一次即可。' : '');
   else {
     const diff = S.bal - (S.tin - S.outAll);
-    if (diff === 0n) { msg = `✓ 对账一致：扫描范围内转入 ${u(S.tin)} − 转出 ${u(S.outAll)} = 区块 ${fmtInt(st.balBlock)} 时的余额 ${u(S.bal)} ${sym}`; k = 'ok'; }
+    if (diff === 0n) { msg = `✓ 链上对账一致：转入 ${u(S.tin)} − 转出 ${u(S.outAll)} = 余额 ${u(S.bal)} ${sym}（区块 ${fmtInt(st.balBlock)}）`; k = 'ok'; }
     else if (diff > 0n) { msg = `余额比「转入 − 转出」多 ${u(diff)} ${sym}：起始时间之前已有净转入（多半是发放前的注资）。只要起点之前没有发放，发放统计不受影响；不确定的话把起始时间提前。`; k = 'warn'; }
     else { msg = `⚠ 有 ${u(-diff)} ${sym} 的转出没统计到：起点之前可能已有发放，或节点漏了日志。请把起始时间提前，或换节点后「清空链上缓存后重扫」。`; k = 'warn'; }
   }
@@ -1031,9 +1144,11 @@ function drawChart() {
   const t0 = pts[0][0], t1 = Math.max(tsOf(st.scannedTo) || 0, pts[pts.length - 1][0], t0 + 60);
   const L = 56, R = 16, T = 30, B = 28, w = W - L - R, h = H - T - B, narrow = W < 420;
   const X = ts => L + (ts - t0) / (t1 - t0) * w, Y = v => T + h - Number(v * 100000n / (yMax || 1n)) / 100000 * h;
-  const P = [];
-  for (const [ts, v] of pts) { const x = X(ts), y = Y(v); if (P.length && x - P[P.length - 1][0] < 0.8) P[P.length - 1] = [x, y]; else P.push([x, y]); }
-  const line = `M${X(t0).toFixed(1)},${Y(0n).toFixed(1)}` + P.map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join('') + `L${X(t1).toFixed(1)},${P[P.length - 1][1].toFixed(1)}`;
+  // 同一像素内的点只留最后一个；按桶起点比较，密集发放不会被连成一条斜线
+  const P = []; let bx = -Infinity;
+  for (const [ts, v] of pts) { const x = X(ts), y = Y(v); if (x - bx < 0.8) P[P.length - 1] = [x, y]; else { P.push([x, y]); bx = x; } }
+  // 累计量只在发放时跳变，画成阶梯：先水平到发放时刻，再竖直升到新累计
+  const line = `M${X(t0).toFixed(1)},${Y(0n).toFixed(1)}` + P.map(([x, y]) => `H${x.toFixed(1)}V${y.toFixed(1)}`).join('') + `H${X(t1).toFixed(1)}`;
   const area = line + `L${X(t1).toFixed(1)},${Y(0n).toFixed(1)}Z`;
   const yt = [0, 0.5, 1].map(f => { const y = T + h - f * h; return `<line class="grid" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${cn(toNum(yMax, dec) * f)}</text>`; }).join('');
   // 时间刻度取整点、半点这类整齐间隔（北京时间）
@@ -1160,7 +1275,7 @@ function renderPtsSum() {
   renderMInfo();
   const cov = $('cover'), hp = $('hPts'), pc = (a, b) => (b ? a / b * 100 : 0).toFixed(2) + '%';
   hp.hidden = true;
-  if (!PTS.size) { cov.textContent = '尚未载入 S1 积分名单，账号和积分列为空。可在下方「S1 积分与用户名」里拉取或导入。'; return; }
+  if (!PTS.size) { cov.innerHTML = '按已领取数量排列。载入 S1 积分名单后，会多出账号、积分和排名几列（在下方<a href="#pts">「S1 积分与用户名」</a>里拉取或导入）。'; return; }
   if (!st || !st.meta) { cov.textContent = `已载入积分名单 ${fmtInt(PTS.size)} 人，同步链上数据后开始匹配。`; return; }
   if (MM) {
     const n = MM.A.size, miss = [...PTS.keys()].filter(a => !MM.A.has(a) && !MM.maybe.has(a)).length;
@@ -1191,7 +1306,7 @@ async function fetchApi() {
   const c = cfg(); saveSettings();
   if (!/^https?:\/\//i.test(c.apiBase)) { say('apiStatus', 'API 地址要以 http(s):// 开头', 'bad'); return; }
   say('apiStatus', c.apiKey ? '正在拉取…' : '没有填 API Key，主网接口多半会拒绝。正在尝试…');
-  apiStop = false; $('btnApi').disabled = true; $('btnApiStop').disabled = false;
+  apiStop = false; $('btnApi').disabled = true; $('btnApiStop').hidden = false;
   let cursor = null, page = 0, got = 0, first = '100', retry = 0;
   const seen = new Set(), label = `API ${c.apiPath}${c.apiParams ? '?' + c.apiParams : ''}`;
   const wait = async (ms, why) => { say('apiStatus', `已拉取 ${page} 页，${fmtInt(got)} 条记录；${why}，${Math.round(ms / 1000)} 秒后重试（第 ${retry} 次）…`); log(`积分接口：${why}，${Math.round(ms / 1000)} 秒后重试`); for (let t = 0; t < ms && !apiStop; t += 250) await sleep(250); };
@@ -1235,7 +1350,7 @@ async function fetchApi() {
   } catch (e) {
     if (got) { PSRC.unshift({label, n: got, at: Date.now()}); PSRC = PSRC.slice(0, 6); }
     savePts(); render(); say('apiStatus', `拉取失败（已拿到 ${fmtInt(got)} 条）：${e.message}`, 'bad');
-  } finally { $('btnApi').disabled = false; $('btnApiStop').disabled = true; }
+  } finally { $('btnApi').disabled = false; $('btnApiStop').hidden = true; }
 }
 
 /* ---------- 领取地址表 ---------- */
@@ -1258,10 +1373,11 @@ function acctRow(a) {
   const t = l[l.length - 1];
   return {addr: a, total: l.reduce((s, x) => s + big(x[4]), 0n), n: l.length, last: t[0], tx: t[1], ts: t[5], items: l, p: PTS.get(a), via: [...new Set(l.map(x => x[3]))]};
 }
+const withM = r => ({...r, p: PTS.get(r.addr), m: MM ? MM.R.get(r.addr) || NOM : null});
+const lookRow = a => { const r = AGG.get(a); return r ? withM(r) : acctRow(a) || blankRow(a, PTS.get(a)); };
 function rowsAll() {
-  const withM = r => ({...r, p: PTS.get(r.addr), m: MM ? MM.R.get(r.addr) || NOM : null});
   let rows;
-  if (QA) rows = QA.map(a => { const r = AGG.get(a); return r ? withM(r) : acctRow(a) || blankRow(a, PTS.get(a)); });
+  if (QA) rows = QA.map(lookRow);
   else {
     rows = view === 'got' ? [...AGG.values()].map(withM) : [...PTS.values()].filter(p => MM ? !MM.A.has(p.addr) && !MM.maybe.has(p.addr) : !AGG.has(p.addr)).map(p => blankRow(p.addr, p));
     if (Q) {
@@ -1312,14 +1428,14 @@ function acctCell(r) {
 function renderTable() {
   const rows = rowsAll(), pages = Math.max(1, Math.ceil(rows.length / PS));
   page = Math.min(page, pages - 1);
-  const dec = st?.meta?.decimals ?? 18, sym = st?.meta?.symbol || 'PREDICT';
+  const dec = st?.meta?.decimals ?? 18, sym = st?.meta?.symbol || 'PREDICT', k = ppK();
   renderHead(sym); renderQinfo(rows, dec, sym);
   $('tb').innerHTML = rows.slice(page * PS, page * PS + PS).map((r, i) => {
     const p = r.p, m = r.m, open = opened.has(r.addr);
     const pts = m ? (m.pts > 0 ? m.pts : null) : p ? p.points : null, rk = m ? (m.rank < Infinity ? m.rank : null) : p ? p.rank : null;
     const main = `<tr>
 <td class="num" data-l="#">${page * PS + i + 1}</td>
-<td data-l="领取地址">${addrA(r.addr)}<button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
+<td data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}"><span class="af">${r.addr}</span><span class="as">${shortA(r.addr)}</span></a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
 <td class="nm" data-l="账号">${acctCell(r)}</td>
 <td class="num" data-l="S1 积分">${pts != null ? nf2.format(pts) : '—'}</td>
 <td class="num" data-l="排名">${rk != null ? fmtInt(rk) : '—'}</td>
@@ -1327,11 +1443,55 @@ function renderTable() {
 <td class="num" data-l="次数">${r.n ? `<button class="lnk" data-x="${r.addr}" aria-expanded="${open}">${r.n} 笔 ${open ? '▴' : '▾'}</button>` : '—'}</td>
 <td data-l="最近领取">${r.n ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : '—'}</td>
 <td class="num" data-l="到账/积分">${fmtRatio(ratio(r))}</td></tr>`;
-    return main + (open && r.n ? `<tr class="det"><td colspan="9"><div class="det-in">${r.items.map(t => `<div><span>${bjFull(t[5] || tsOf(t[0]))}</span><b>${units(big(t[4]), dec)} ${esc(sym)}</b>${r.via ? `<span>到 ${addrA(t[3])}</span>` : ''}<a class="mono" href="${scan$('tx', t[1])}" target="_blank" rel="noopener">${t[1].slice(0, 12)}…</a><span class="muted">区块 ${fmtInt(t[0])}</span>${MM ? `<span class="mt">${matchHTML(t)}</span>` : ''}</div>`).join('')}</div></td></tr>` : '');
+    return main + (open && r.n ? `<tr class="det"><td colspan="9"><div class="det-in">${r.items.map(t => `<div><span>${bjFull(t[5] || tsOf(t[0]))}</span><b>${units(big(t[4]), dec)} ${esc(sym)}</b>${r.via ? `<span>到 ${addrA(t[3])}</span>` : ''}<a class="mono" href="${scan$('tx', t[1])}" target="_blank" rel="noopener">${t[1].slice(0, 12)}…</a><span class="muted">区块 ${fmtInt(t[0])}</span>${MM ? `<span class="mt">${matchHTML(t)}</span>` : k ? `<span class="mt">推算 ${nf2.format(tokAmt(big(t[4]), dec) / k)} PP</span>` : ''}</div>`).join('')}</div></td></tr>` : '');
   }).join('') || `<tr><td colspan="9" class="empty">${esc(emptyMsg())}</td></tr>`;
   $('pinfo').textContent = `第 ${page + 1} / ${pages} 页 · 共 ${fmtInt(rows.length)} 条`;
   $('prev').disabled = page <= 0; $('next').disabled = page >= pages - 1;
 }
+/* ---------- 顶部查地址：结果直接显示在查询框下面 ---------- */
+function findItem(r, dec, sym) {
+  const a = addrA(r.addr);
+  if (r.n) {
+    const acc = r.m ? (r.m.accts.length || r.m.q ? `<span class="sub">账号 ${acctCell(r)}</span>` : '') : r.p && r.p.name ? `<span class="sub">账号 ${acctHTML(r.p, true)}</span>` : '';
+    const via = r.via ? `<span class="sub">这是积分名单里的账号地址，按金额反查，空投到了 ${r.via.map(addrA).join('、')}</span>` : '';
+    return `<li class="ok"><span class="st">${r.via ? '✓ 已到账' : '✓ 已领取'}</span>${a}　<span class="nw"><span class="amt">${units(r.total, dec)}</span> ${sym}</span><span class="sub">${r.n} 笔，最近一笔在北京时间 <a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bjFull(lastTs(r))}</a></span>${via}${acc}<div class="chips">${chipsHTML(r.items, dec, 6)}</div></li>`;
+  }
+  const p = r.p, maybe = MM && MM.maybe.has(r.addr);
+  const why = p ? `积分名单里有这个地址：${acctHTML(p, true)}。${maybe ? '有到账金额和它的积分接近，但候选不止一个，标了「待确认」。' : ''}` : '';
+  return `<li class="no"><span class="st">${maybe ? '待确认' : '未找到'}</span>${a}<span class="sub">${why}${maybe ? '' : '没有收到发放地址的转账：可能还没领，或领到了别的地址，或选的是币安 Alpha、分期等其他方式。'}</span></li>`;
+}
+function findAcct(p, dec, sym) {
+  const l = MM ? MM.A.get(p.addr) : AGG.has(p.addr) ? AGG.get(p.addr).items : null, maybe = MM && MM.maybe.has(p.addr);
+  if (l && l.length) {
+    const to = [...new Set(l.map(t => t[3]))];
+    return `<li class="ok"><span class="st">✓ 已到账</span>${acctHTML(p, true)}<span class="sub"><span class="nw"><span class="amt">${units(l.reduce((x, t) => x + big(t[4]), 0n), dec)}</span> ${sym}</span>，到账地址 ${to.map(addrA).join('、')}</span></li>`;
+  }
+  return `<li class="no"><span class="st">${maybe ? '待确认' : '未找到'}</span>${acctHTML(p, true)}<span class="sub">${maybe ? '有到账金额和它的积分接近，但候选不止一个，在下方列表里标了「待确认」。' : '还没有对上到账：可能还没领，或选的是币安 Alpha、分期等其他方式。'}</span></li>`;
+}
+function renderFind() {
+  const box = $('fres');
+  if (!Q) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  if (!st || !st.meta || st.scannedTo == null) { box.innerHTML = `<p class="muted">${busy ? '正在同步链上数据，同步完自动显示结果…' : '还没有链上数据，点「同步链上数据」后再查。'}</p>`; return; }
+  const dec = st.meta.decimals, sym = esc(st.meta.symbol);
+  const asOf = `<p class="muted">链上数据截至区块 ${fmtInt(st.scannedTo)}（北京时间 ${bjFull(tsOf(st.scannedTo))}）${busy ? '，还在同步更新的区块，结果会自动刷新' : !syncOk && SNAP && st.key === SNAP.key ? `；更新的区块暂时查不到，等后台下次更新（大约每 ${SNAP.every} 分钟）` : $('f_autoRefresh').checked ? '，每分钟自动更新' : '；刚领取的稍后点「同步链上数据」'}。</p>`;
+  if (QA) {
+    const rows = QA.map(lookRow), got = rows.filter(r => r.n);
+    const head = rows.length > 1 ? `<p>查询 ${fmtInt(rows.length)} 个地址：<b>${fmtInt(got.length)}</b> 个已领取${got.length ? `，合计 <b>${units(got.reduce((x, r) => x + r.total, 0n), dec)}</b> ${sym}` : ''}；<b>${fmtInt(rows.length - got.length)}</b> 个未找到。</p>` : '';
+    box.innerHTML = head + `<ul>${rows.slice(0, 20).map(r => findItem(r, dec, sym)).join('')}</ul>` + (rows.length > 20 ? `<p>这里只列前 20 个，<a href="#list">全部 ${fmtInt(rows.length)} 个在下方列表里</a>。</p>` : '') + asOf;
+    return;
+  }
+  // 不是完整地址：按用户名找账号，再说下方列表筛出了几条
+  const q = Q.toLowerCase(), n = rowsAll().length;
+  const accts = PTS.size ? [...PTS.values()].filter(p => (p.name || '').toLowerCase().includes(q)).sort((x, y) => (y.points || 0) - (x.points || 0)) : [];
+  let h = '';
+  if (accts.length) h = `<ul>${accts.slice(0, 6).map(p => findAcct(p, dec, sym)).join('')}</ul>` + (accts.length > 6 ? `<p>还有 ${fmtInt(accts.length - 6)} 个用户名相近的账号，可以输入完整用户名。</p>` : '');
+  else if (/^0x[0-9a-f]*$/i.test(Q)) h = '<p>请粘贴完整的地址：0x 开头，共 42 位。</p>';
+  else h = PTS.size ? `<p>积分名单里没有用户名包含「${esc(Q)}」的账号。</p>` : '<p>还没有载入 S1 积分名单，现在只能按地址查。名单在下方<a href="#pts">「S1 积分与用户名」</a>里拉取或导入。</p>';
+  if (n) h += `<p><a href="#list">下方列表筛出 ${fmtInt(n)} 条</a>。</p>`;
+  box.innerHTML = h + asOf;
+}
+
 const csvQ = v => { v = String(v ?? ''); return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 const csvSafe = v => /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
 const r4 = x => x == null ? '' : Math.round(x * 1e4) / 1e4;
@@ -1389,13 +1549,23 @@ $('f_exclude').onchange = () => { saveSettings(); render(); };
 $('f_s1Total').onchange = () => { saveSettings(); render(); };
 // 搜索内容写进网址 #q=…，收藏或转发链接就能直接查这些地址
 const qFromUrl = () => { const m = /(?:^#|&)q=([^&]*)/.exec(location.hash); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch { return m[1]; } };
-function applyQ(v, fromUrl) {
-  setQ(v); page = 0; renderTable();
+function applyQ(v, fromUrl, src) {
+  if (src !== 'list') $('q').value = v;
+  if (src !== 'top') $('qTop').value = v;
+  setQ(v); page = 0; renderTable(); renderFind();
   if (fromUrl) return;
   try { history.replaceState(null, '', Q ? '#q=' + (QA ? QA.join(',') : encodeURIComponent(Q)) : location.pathname + location.search); } catch {}
 }
-$('q').oninput = e => applyQ(e.target.value);
-window.addEventListener('hashchange', () => { const v = qFromUrl(); $('q').value = v; applyQ(v, true); });
+$('q').oninput = e => applyQ(e.target.value, false, 'list');
+$('qTop').oninput = e => applyQ(e.target.value, false, 'top');
+$('find').onsubmit = e => { e.preventDefault(); applyQ($('qTop').value, false, 'top'); if (matchMedia('(hover: none)').matches) $('qTop').blur(); };
+window.addEventListener('hashchange', () => applyQ(qFromUrl(), true));
+// 页内链接只滚动，不改网址：网址里的 #q= 留给查询
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]'), el = a && document.getElementById(a.getAttribute('href').slice(1));
+  if (!el) return;
+  e.preventDefault(); el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+});
 $('vGot').onclick = () => { view = 'got'; page = 0; $('vGot').classList.add('on'); $('vMiss').classList.remove('on'); renderTable(); };
 $('vMiss').onclick = () => { view = 'miss'; page = 0; $('vMiss').classList.add('on'); $('vGot').classList.remove('on'); if (['amt', 'last', 'n', 'ratio'].includes(sortK)) setSort('pts'); else renderTable(); };
 $('sort').onchange = e => setSort(e.target.value);
@@ -1451,13 +1621,13 @@ chartRO.observe($('chart'));
 (async () => {
   loadSettings();
   const q0 = qFromUrl();
-  if (q0) { $('q').value = q0; setQ(q0); }
+  if (q0) { $('q').value = q0; $('qTop').value = q0; setQ(q0); }
+  if (matchMedia('(max-width: 600px)').matches) $('top10').open = false;   // 手机上先收起收款前十，少滑几屏
   await loadPts();
   const c = cfg(), D = dists(c), ref = ls.get(RK, {})[D.join(',') + '|' + c.refTx.toLowerCase()];
   const token = (c.token || (ref && ref.token) || '').toLowerCase();
   if (token && D.length) { const s = await idb.get(`st|${token}|${D.join(',')}`); if (s && s.v === 1) { useState(s); st.ref = ref && ref.token === token ? ref : null; } }
   render();
-  if (q0) $('list').scrollIntoView({block: 'start'});
   if (snapURL()) { status('读取后台数据…'); if (await loadSnapshot(true)) render(); await loadPtsSnap(); }
   sync();
 })();
