@@ -96,6 +96,26 @@ button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);fon
 .kpis b{display:block;font-size:20px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .kpis em{display:block;font-style:normal;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recon{margin:10px 0 0;font-size:13px;color:var(--muted)}
+/* 锁仓比例推算、积分前 N 名领取比例 */
+.est{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0 6px}
+.ecard{border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px}
+.ecard h3{margin:0 0 8px;font-size:15px}
+.ecard h3 label{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0;color:inherit;font-size:inherit}
+.ecard h3 input{width:6.4em;min-height:34px;margin:0;padding:2px 8px;font-weight:700;font-size:15px}
+.ebig{margin:0 0 10px;display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.ebig b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ebig span{color:var(--muted);font-size:14px}
+.ebar{display:flex;gap:2px;height:10px;border-radius:5px;background:var(--soft);overflow:hidden}
+.ebar i{display:block;flex:none;height:100%;background:var(--ink)}
+.ebar i.q{background:var(--muted)}
+.elg{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13px}
+.elg li{display:inline-flex;align-items:center;gap:6px}
+.elg li::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.elg li.a::before{background:var(--ink);box-shadow:none}
+.elg li.q::before{background:var(--muted);box-shadow:none}
+.enote{margin:8px 0 0;color:var(--muted);font-size:13px;line-height:1.65}
+.enote.warn{color:var(--warn)}
+@media (max-width:760px){.est{grid-template-columns:1fr}}
 .recon.ok{color:var(--ok)}.recon.warn{color:var(--warn)}
 #hourly{margin-top:12px}
 .hours{max-width:860px;font-size:14px}.hours td{padding:5px 10px}
@@ -121,7 +141,7 @@ th .sk:hover,th[aria-sort] .sk{color:var(--ink)}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 #tb>tr:not(.det):hover>td{background:var(--soft)}
 td.nm{max-width:16em;overflow-wrap:anywhere}
-.nopts :is(th,td):is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(9)){display:none}
+.nopts :is(.c-acct,.c-pts,.c-rank,.c-ratio){display:none}
 .af{display:none}
 @media (min-width:1000px){.nopts .af{display:inline}.nopts .as{display:none}}
 .lnk{min-height:30px;padding:0;border:0;background:none;color:var(--link);font-size:15px;white-space:nowrap}
@@ -177,14 +197,18 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   .stack thead{display:none}
   .stack tr{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
   .stack td{display:block;border:0;padding:0;max-width:none;text-align:start}
-  .stack td:nth-child(1){grid-row:1/3;color:var(--muted)}
-  .stack td:nth-child(2){grid-column:2}
-  .stack td:nth-child(6){grid-column:3;grid-row:1;text-align:end;font-weight:600}
-  .stack td:nth-child(7){grid-column:2;grid-row:2}
-  .stack td:nth-child(8){grid-column:3;grid-row:2;text-align:end;font-size:13px}
-  .stack td:is(:nth-child(3),:nth-child(4),:nth-child(5)){font-size:13px}
-  .stack td:nth-child(3){grid-column:2/4}.stack td:nth-child(4){grid-column:2}.stack td:nth-child(5){grid-column:3;text-align:end}.stack td:nth-child(9){display:none}
-  .stack td:is(:nth-child(3),:nth-child(4),:nth-child(5))::before{content:attr(data-l) "　";color:var(--muted)}
+  /* 手机卡片：第 1 行地址和已领取，第 2 行用户名，第 3 行次数和时间，第 4 行积分和排名 */
+  .stack td.c-i{grid-column:1;grid-row:1/5;color:var(--muted)}
+  .stack td.c-addr{grid-column:2;grid-row:1}
+  .stack td.c-amt{grid-column:3;grid-row:1;text-align:end;font-weight:600}
+  .stack td.c-acct{grid-column:2/4;grid-row:2;font-size:14px}
+  .stack td.c-n{grid-column:2;grid-row:3}
+  .stack td.c-last{grid-column:3;grid-row:3;text-align:end;font-size:13px}
+  .stack td.c-pts{grid-column:2;grid-row:4;font-size:13px}
+  .stack td.c-rank{grid-column:3;grid-row:4;text-align:end;font-size:13px}
+  .stack td.c-ratio{display:none}
+  .stack.nopts td.c-i{grid-row:1/3}.stack.nopts td:is(.c-n,.c-last){grid-row:2}
+  .stack td:is(.c-acct,.c-pts,.c-rank)::before{content:attr(data-l) "　";color:var(--muted)}
   .stack tr.det{display:block;padding:0 0 10px}.stack tr.det td{display:block;padding:10px}
   .stack td.empty{grid-column:1/-1;grid-row:auto;padding:20px 0;text-align:center;color:var(--muted)}
   #tb>tr:not(.det):hover>td{background:none}
@@ -247,6 +271,20 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   </div>
   <div class="wrap">
     <p class="recon" id="recon"></p>
+    <div class="est" id="est" hidden>
+      <div class="ecard" id="lkCard">
+        <h3>锁仓比例推算（按金额）</h3>
+        <p class="ebig"><b id="lkMax">—</b><span>最多有这么多额度选了锁仓</span></p>
+        <div class="ebar" aria-hidden="true"><i id="lkBar"></i></div>
+        <ul class="elg" id="lkLg"></ul>
+        <p class="enote" id="lkTxt"></p>
+      </div>
+      <div class="ecard" id="tnCard">
+        <h3><label for="f_topN">积分前 <input id="f_topN" type="number" min="1" step="1" inputmode="numeric" list="topNs"> 名领取比例</label></h3>
+        <datalist id="topNs"><option value="10"><option value="50"><option value="100"><option value="500"><option value="1000"></datalist>
+        <div id="tnBody"></div>
+      </div>
+    </div>
     <details id="hourly">
       <summary>每小时发放明细</summary>
       <div class="scroll">
@@ -270,7 +308,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     </details>
     <div class="toolbar">
       <input id="q" type="search" placeholder="筛选地址或用户名，可一次粘贴多个地址" autocomplete="off" aria-label="筛选地址或用户名，可一次粘贴多个地址">
-      <div class="seg" id="vSeg"><button id="vGot" class="on">已领取</button><button id="vMiss">名单中未领取</button></div>
+      <div class="seg" id="vSeg" role="group" aria-label="列表范围"><button id="vGot" class="on" aria-pressed="true">已领取</button><button id="vTop" aria-pressed="false">积分前 100 名</button><button id="vMiss" aria-pressed="false">名单中未领取</button></div>
       <select id="sort" aria-label="排序">
         <option value="amt">按已领取数量</option>
         <option value="pts">按 S1 积分</option>
@@ -286,7 +324,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     <p class="qinfo" id="qinfo" hidden></p>
     <div class="scroll">
       <table class="stack" id="tbl">
-        <thead><tr><th class="num">#</th><th>领取地址</th><th>账号</th><th class="num" data-k="pts"><button class="sk">S1 积分</button></th><th class="num" data-k="rank"><button class="sk">排名</button></th><th class="num" data-k="amt"><button class="sk">已领取</button></th><th class="num" data-k="n"><button class="sk">次数</button></th><th data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
+        <thead><tr><th class="num c-i">#</th><th class="c-addr">领取地址</th><th class="num c-amt" data-k="amt"><button class="sk">已领取</button></th><th class="c-acct">S1 用户名</th><th class="num c-pts" data-k="pts"><button class="sk">S1 积分</button></th><th class="num c-rank" data-k="rank"><button class="sk">排名</button></th><th class="num c-n" data-k="n"><button class="sk">次数</button></th><th class="c-last" data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num c-ratio" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
         <tbody id="tb"></tbody>
       </table>
     </div>
@@ -383,6 +421,7 @@ const DEF = {
   startTime: '2026-12-11T00:00',
   startBlock: '',
   s1Total: '70000000',
+  topN: '100',
   rpcs: ['https://bsc-rpc.publicnode.com', 'https://bsc.drpc.org', 'https://bsc-dataseed.bnbchain.org'].join('\n'),
   exclude: '',
   apiBase: 'https://api.predict.fun',
@@ -1058,8 +1097,9 @@ function render() {
   const hasP = PTS.size > 0;
   $('tbl').classList.toggle('nopts', !hasP); $('vSeg').hidden = !hasP;
   for (const o of $('sort').options) o.hidden = o.disabled = !hasP && ['pts', 'rank', 'ratio'].includes(o.value);   // iOS 不认 hidden 的选项，一并禁用
-  if (!hasP) { if (view === 'miss') { view = 'got'; $('vGot').classList.add('on'); $('vMiss').classList.remove('on'); } if (['pts', 'rank', 'ratio'].includes(sortK)) { sortK = 'amt'; sortD = -1; $('sort').value = 'amt'; $('dir').textContent = '↓ 降序'; } }
-  if (!st || !st.meta) { blank(); renderTable(); renderTop10(); drawChart(); renderHours(); renderFind(); return; }
+  TOP = topList(); $('vTop').textContent = `积分前 ${fmtInt(TOP.n)} 名`;
+  if (!hasP) { if (view !== 'got') markView('got'); if (['pts', 'rank', 'ratio'].includes(sortK)) { sortK = 'amt'; sortD = -1; $('sort').value = 'amt'; $('dir').textContent = '↓ 降序'; } }
+  if (!st || !st.meta) { blank(); renderEst(); renderTable(); renderTop10(); drawChart(); renderHours(); renderFind(); return; }
   const {decimals: dec, symbol: sym} = st.meta, S = SUM, c = cfg(), p = progPct();
   $('meta').innerHTML = `<span class="nw">发放地址 ${st.dists.map(a => `<a href="${scan$('address', a)}" target="_blank" rel="noopener" class="mono">${shortA(a)}</a>`).join('、')}</span> · <span class="nw">代币 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener">${esc(sym)}</a> <span class="mono">${shortA(st.token)}</span></span>`;
   for (const e of document.querySelectorAll('.sym')) e.textContent = sym;
@@ -1071,7 +1111,7 @@ function render() {
   const s1 = num(c.s1Total);
   if (s1 > 0) {
     const s1raw = BigInt(Math.round(s1)) * 10n ** BigInt(dec);
-    $('hS1').textContent = `占 S1 空投总额 ${cn(s1)} 的 ${pctOf(S.dist, s1raw).toFixed(2)}%。S1 还有币安 Alpha 入账和分期发放，单看这个地址不代表全站领取率。`;
+    $('hS1').textContent = `占 S1 空投总额 ${cn(s1)} 的 ${pctOf(S.dist, s1raw).toFixed(2)}%。这个地址发的是选即时领取的 35%（选锁仓的 12 个月分期领），所以这不是全站领取率；锁仓比例推算见下方。`;
   }
   $('sAddr').textContent = fmtInt(AGG.size);
   $('sTx').textContent = fmtInt(S.txs);
@@ -1089,7 +1129,7 @@ function render() {
     el.title = `按最新区块时间 ${bj(S.now)} 往前算`;
   });
   $('btnCopy').disabled = st.scannedTo == null;
-  renderRecon(dec, sym);
+  renderRecon(dec, sym); renderEst();
   if (st.ref) $('refInfo').innerHTML = `参考交易在区块 ${fmtInt(st.ref.block)}，含 ${st.ref.n} 笔 ${esc(sym)} 转出，合计 ${units(BigInt(st.ref.sum), dec)}，收款地址 ${st.ref.to} 个。代币合约 <a href="${scan$('token', st.token)}" target="_blank" rel="noopener" class="mono">${st.token}</a>，扫描起点区块 ${fmtInt(st.start)}。`;
   drawChart(); renderTable(); renderTop10(); renderHours(); renderFind();
 }
@@ -1379,7 +1419,7 @@ function rowsAll() {
   let rows;
   if (QA) rows = QA.map(lookRow);
   else {
-    rows = view === 'got' ? [...AGG.values()].map(withM) : [...PTS.values()].filter(p => MM ? !MM.A.has(p.addr) && !MM.maybe.has(p.addr) : !AGG.has(p.addr)).map(p => blankRow(p.addr, p));
+    rows = view === 'got' ? [...AGG.values()].map(withM) : view === 'top' ? TOP.list.map(acctFull) : [...PTS.values()].filter(p => MM ? !MM.A.has(p.addr) && !MM.maybe.has(p.addr) : !AGG.has(p.addr)).map(p => blankRow(p.addr, p));
     if (Q) {
       const q = Q.toLowerCase(), has = p => !!p && (p.name || '').toLowerCase().includes(q);
       rows = rows.filter(r => r.addr.includes(q) || (r.m ? r.m.accts.some(has) || r.m.maybe.some(has) : has(r.p)));
@@ -1390,7 +1430,7 @@ function rowsAll() {
   return rows;
 }
 function emptyMsg() {
-  if (view === 'miss' && !PTS.size) return '先在下方「S1 积分与用户名」里拉取或导入名单，才能看到谁还没领取。';
+  if (view !== 'got' && !PTS.size) return '先在下方「S1 积分与用户名」里拉取或导入名单，才能看到谁还没领取。';
   if (Q) return '没有匹配的地址或用户名。查完整地址时请粘贴 0x 开头的 42 位地址。';
   if (!st || !st.meta) return busy ? '正在同步链上数据…' : '还没有链上数据，点上方「同步链上数据」。';
   return view === 'got' ? '扫描范围内还没有领取记录。' : MM ? '名单里的账号都对上了到账，或在待确认里。' : '名单里的人都已经收到发放了。';
@@ -1434,20 +1474,85 @@ function renderTable() {
     const p = r.p, m = r.m, open = opened.has(r.addr);
     const pts = m ? (m.pts > 0 ? m.pts : null) : p ? p.points : null, rk = m ? (m.rank < Infinity ? m.rank : null) : p ? p.rank : null;
     const main = `<tr>
-<td class="num" data-l="#">${page * PS + i + 1}</td>
-<td data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}"><span class="af">${r.addr}</span><span class="as">${shortA(r.addr)}</span></a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
-<td class="nm" data-l="账号">${acctCell(r)}</td>
-<td class="num" data-l="S1 积分">${pts != null ? nf2.format(pts) : '—'}</td>
-<td class="num" data-l="排名">${rk != null ? fmtInt(rk) : '—'}</td>
-<td class="num" data-l="已领取">${r.n ? units(r.total, dec) : '<span class="muted">未领取</span>'}</td>
-<td class="num" data-l="次数">${r.n ? `<button class="lnk" data-x="${r.addr}" aria-expanded="${open}">${r.n} 笔 ${open ? '▴' : '▾'}</button>` : '—'}</td>
-<td data-l="最近领取">${r.n ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : '—'}</td>
-<td class="num" data-l="到账/积分">${fmtRatio(ratio(r))}</td></tr>`;
+<td class="num c-i" data-l="#">${page * PS + i + 1}</td>
+<td class="c-addr" data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}"><span class="af">${r.addr}</span><span class="as">${shortA(r.addr)}</span></a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
+<td class="num c-amt" data-l="已领取">${r.n ? units(r.total, dec) : p && MM && MM.maybe.has(r.addr) ? '<span class="mk q">待确认</span>' : '<span class="muted">未领取</span>'}</td>
+<td class="nm c-acct" data-l="用户名">${acctCell(r)}</td>
+<td class="num c-pts" data-l="S1 积分">${pts != null ? nf2.format(pts) : '—'}</td>
+<td class="num c-rank" data-l="排名">${rk != null ? fmtInt(rk) : '—'}</td>
+<td class="num c-n" data-l="次数">${r.n ? `<button class="lnk" data-x="${r.addr}" aria-expanded="${open}">${r.n} 笔 ${open ? '▴' : '▾'}</button>` : '—'}</td>
+<td class="c-last" data-l="最近领取">${r.n ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : '—'}</td>
+<td class="num c-ratio" data-l="到账/积分">${fmtRatio(ratio(r))}</td></tr>`;
     return main + (open && r.n ? `<tr class="det"><td colspan="9"><div class="det-in">${r.items.map(t => `<div><span>${bjFull(t[5] || tsOf(t[0]))}</span><b>${units(big(t[4]), dec)} ${esc(sym)}</b>${r.via ? `<span>到 ${addrA(t[3])}</span>` : ''}<a class="mono" href="${scan$('tx', t[1])}" target="_blank" rel="noopener">${t[1].slice(0, 12)}…</a><span class="muted">区块 ${fmtInt(t[0])}</span>${MM ? `<span class="mt">${matchHTML(t)}</span>` : k ? `<span class="mt">推算 ${nf2.format(tokAmt(big(t[4]), dec) / k)} PP</span>` : ''}</div>`).join('')}</div></td></tr>` : '');
   }).join('') || `<tr><td colspan="9" class="empty">${esc(emptyMsg())}</td></tr>`;
   $('pinfo').textContent = `第 ${page + 1} / ${pages} 页 · 共 ${fmtInt(rows.length)} 条`;
   $('prev').disabled = page <= 0; $('next').disabled = page >= pages - 1;
 }
+/* ---------- 积分前 N 名、锁仓比例推算 ---------- */
+// 选即时领取拿 35%，选锁仓 12 个月领满 100%：发放地址发出的都是即时领取的 35%
+const INSTANT = 0.35;
+let TOP = {n: 100, list: [], size: 0};
+function topList() {
+  const n = Math.max(1, Math.floor(num(cfg().topN)) || 100);
+  const all = [...PTS.values()].filter(p => p.points > 0);
+  all.sort((x, y) => y.points - x.points || (x.rank ?? Infinity) - (y.rank ?? Infinity));
+  return {n, list: all.slice(0, n), size: all.length};
+}
+// 账号对上的到账：有系数时按逐笔反查，没有系数时按账号地址自己收到的发放
+const claimOf = p => MM ? MM.A.get(p.addr) || null : AGG.has(p.addr) ? AGG.get(p.addr).items : null;
+function acctFull(p) {
+  const l = claimOf(p);
+  if (!l || !l.length) return blankRow(p.addr, p);
+  const t = l[l.length - 1], to = [...new Set(l.map(x => x[3]))].filter(a => a !== p.addr);
+  return {addr: p.addr, total: l.reduce((s, x) => s + big(x[4]), 0n), n: l.length, last: t[0], tx: t[1], ts: t[5], items: l, p, via: to.length ? to : null};
+}
+function topStat() {
+  if (!PTS.size || !st || !st.meta) return null;
+  let a = 0, q = 0, pa = 0, ptot = 0;
+  for (const p of TOP.list) { const v = p.points; ptot += v; if (claimOf(p)) { a++; pa += v; } else if (MM && MM.maybe.has(p.addr)) q++; }
+  return {N: TOP.n, n: TOP.list.length, size: TOP.size, a, q, no: TOP.list.length - a - q, pa, ptot};
+}
+// 按金额：已发出 ÷ 35% = 这些人的全额，占 S1 总额的比例就是「选即时领取、已到账」的额度；剩下的是锁仓比例的上限
+function lockEst() {
+  const s1 = num(cfg().s1Total);
+  if (!SUM || !st || !st.meta || !(s1 > 0)) return null;
+  const dec = st.meta.decimals, sent = tokAmt(SUM.dist, dec), full = sent / INSTANT, a = Math.min(1, full / s1);
+  const funded = SUM.funded != null ? tokAmt(SUM.funded, dec) : null;
+  return {s1, sent, full, a, rest: 1 - a, funded, fa: funded != null ? Math.min(1, funded / INSTANT / s1) : null};
+}
+const pc1 = x => (x * 100).toFixed(1) + '%';
+const pcAB = (a, b) => b > 0 ? (a / b * 100).toFixed(2) + '%' : '—';
+function renderEst() {
+  $('est').hidden = !st || !st.meta || !SUM;
+  if ($('est').hidden) return;
+  const L = lockEst();
+  $('lkCard').hidden = !L;
+  if (L) {
+    $('lkMax').textContent = '≤ ' + pc1(L.rest);
+    $('lkBar').style.width = (L.a * 100).toFixed(2) + '%';
+    $('lkLg').innerHTML = `<li class="a">即时领取、已到账 ${pc1(L.a)}</li><li>锁仓、还没领或其他渠道 ${pc1(L.rest)}</li>`;
+    $('lkTxt').textContent = `选即时领取拿 35%，选锁仓 12 个月领满 100%。这个地址已发出 ${cn(L.sent)}，÷ 35% 折回全额是 ${cn(L.full)}，占 S1 总额 ${cn(L.s1)} 的 ${pc1(L.a)}。剩下的 ${pc1(L.rest)} 里除了选锁仓的，还有选了即时但还没领、或走币安钱包等其他渠道的，所以这是锁仓比例的上限，领的人越多越接近实际。` +
+      (L.fa != null ? `发放地址共收到 ${cn(L.funded)}，全部发完对应 ${pc1(L.fa)}。` : '');
+  }
+  const box = $('tnBody'), T = topStat();
+  if (!T) { box.innerHTML = '<p class="enote">需要 S1 积分名单：在下方<a href="#pts">「S1 积分与用户名」</a>里拉取或导入。网站部署时配置了 PREDICT_API_KEY 或名单文件，打开就会自动载入。</p>'; return; }
+  const w = x => (T.n ? x / T.n * 100 : 0).toFixed(2) + '%';
+  const how = MM ? '「已领取」是有一笔到账按 35% 即时领取对上了这个账号' : '系数留空，按地址精确匹配：账号地址自己收到发放才算已领取';
+  box.innerHTML = `<p class="ebig"><b>${pcAB(T.a, T.n)}</b><span>已领取 ${fmtInt(T.a)} / ${fmtInt(T.n)} 人${T.ptot > 0 ? `，按积分 ${pcAB(T.pa, T.ptot)}` : ''}</span></p>
+<div class="ebar" aria-hidden="true"><i style="width:${w(T.a)}"></i>${T.q ? `<i class="q" style="width:${w(T.q)}"></i>` : ''}</div>
+<ul class="elg"><li class="a">已领取 ${fmtInt(T.a)}</li>${T.q ? `<li class="q">待确认 ${fmtInt(T.q)}</li>` : ''}<li>未对上 ${fmtInt(T.no)}</li></ul>
+${MM && MM.bad ? '<p class="enote warn">⚠ 系数可能不对，或名单不是 S1 的积分，这里的结果不可靠（见下方「按单笔到账反查账号」）。</p>' : ''}<p class="enote">${T.N > T.size ? `名单里只有 ${fmtInt(T.size)} 人，按全部 ${fmtInt(T.size)} 人算。` : ''}${how}；没对上的可能选了锁仓、还没领，或走了其他渠道。按积分算，这 ${fmtInt(T.n)} 人里锁仓最多 ${pcAB(T.ptot - T.pa, T.ptot)}。<a href="#list" data-view="top">在列表里看这 ${fmtInt(T.n)} 个账号</a></p>`;
+}
+// 列表范围：已领取的地址 / 积分前 N 名的账号 / 名单中未领取的账号
+function markView(v) {
+  view = v; page = 0;
+  for (const [id, k] of [['vGot', 'got'], ['vTop', 'top'], ['vMiss', 'miss']]) { $(id).classList.toggle('on', k === v); $(id).setAttribute('aria-pressed', String(k === v)); }
+}
+function setView(v) {
+  markView(v);
+  if (v === 'top' || (v === 'miss' && ['amt', 'last', 'n', 'ratio'].includes(sortK))) setSort('pts'); else renderTable();
+}
+
 /* ---------- 顶部查地址：结果直接显示在查询框下面 ---------- */
 function findItem(r, dec, sym) {
   const a = addrA(r.addr);
@@ -1506,7 +1611,7 @@ function exportCSV() {
   const lines = [['地址', '账号', '账号地址', 'S1积分', '排名', '已领取数量', '领取次数', '待确认笔数', '未匹配笔数', '最近领取时间(北京时间)', '最近领取交易', '到账地址'].join(',')]
     .concat(rows.map(r => { const a = accts(r); return [r.addr, csvSafe(a.map(p => p.name || '').join(' | ')), a.map(p => p.addr).join(' | '), r.m ? (r.m.pts ? r4(r.m.pts) : '') : r.p?.points ?? '', r.m ? (r.m.rank < Infinity ? r.m.rank : '') : r.p?.rank ?? '',
       r.n ? units(r.total, dec, 6).replace(/,/g, '') : '0', r.n, r.m ? r.m.q : '', r.m ? r.m.none : '', r.n ? bjFull(lastTs(r)) : '', r.tx, r.via ? r.via.join(' | ') : ''].map(csvQ).join(','); }));
-  saveCSV(lines, `predict-airdrop-${QA ? 'lookup' : view === 'got' ? 'claimed' : 'unclaimed'}.csv`);
+  saveCSV(lines, `predict-airdrop-${QA ? 'lookup' : view === 'got' ? 'claimed' : view === 'top' ? 'top' + TOP.n : 'unclaimed'}.csv`);
 }
 // 逐笔导出：收款地址 → 单笔到账 → 推算积分 → 对上的账号 → 主页
 function exportXferCSV() {
@@ -1532,6 +1637,10 @@ function summaryText() {
   if (s1 > 0) L.push(`占 S1 空投总额 ${cn(s1)}枚的 ${pctOf(S.dist, BigInt(Math.round(s1)) * 10n ** BigInt(dec)).toFixed(2)}%`);
   const h = S.W.find(w => w.s === 3600);
   if (h) L.push(h.v ? `近 1 小时发放 ${u(h.v)} 枚，新增领取地址 ${fmtInt(h.a)} 个` : '近 1 小时没有发放');
+  const lk = lockEst();
+  if (lk) L.push(`按金额推算：选即时领取并已到账的额度占 S1 总额 ${pc1(lk.a)}，锁仓比例最多约 ${pc1(lk.rest)}`);
+  const T = topStat();
+  if (T && T.n) L.push(`积分前 ${fmtInt(T.n)} 名：${fmtInt(T.a)} 人已领取（${pcAB(T.a, T.n)}）${T.ptot > 0 ? `，按积分 ${pcAB(T.pa, T.ptot)}` : ''}${T.q ? `，${fmtInt(T.q)} 人待确认` : ''}`);
   if (!$('hPts').hidden) L.push($('hPts').textContent);
   L.push('数据来自 BSC 链上 Transfer 事件，非官方统计。');
   return L.join('\n');
@@ -1564,10 +1673,14 @@ window.addEventListener('hashchange', () => applyQ(qFromUrl(), true));
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]'), el = a && document.getElementById(a.getAttribute('href').slice(1));
   if (!el) return;
-  e.preventDefault(); el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+  e.preventDefault();
+  if (a.dataset.view && PTS.size) setView(a.dataset.view);
+  el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
 });
-$('vGot').onclick = () => { view = 'got'; page = 0; $('vGot').classList.add('on'); $('vMiss').classList.remove('on'); renderTable(); };
-$('vMiss').onclick = () => { view = 'miss'; page = 0; $('vMiss').classList.add('on'); $('vGot').classList.remove('on'); if (['amt', 'last', 'n', 'ratio'].includes(sortK)) setSort('pts'); else renderTable(); };
+$('vGot').onclick = () => setView('got');
+$('vTop').onclick = () => setView('top');
+$('vMiss').onclick = () => setView('miss');
+$('f_topN').onchange = () => { const v = Math.floor(num($('f_topN').value)); $('f_topN').value = v >= 1 ? v : DEF.topN; saveSettings(); render(); };
 $('sort').onchange = e => setSort(e.target.value);
 $('dir').onclick = () => setSort(sortK, -sortD);
 document.querySelector('.stack thead').onclick = e => { const th = e.target.closest('th[data-k]'); if (th) setSort(th.dataset.k, th.dataset.k === sortK ? -sortD : undefined); };
