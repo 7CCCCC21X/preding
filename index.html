@@ -204,6 +204,11 @@ th .sk:hover,th[aria-sort] .sk{color:var(--ink)}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 #tb>tr:not(.det):hover>td{background:var(--soft)}
 td.nm{max-width:16em;overflow-wrap:anywhere}
+/* 领取地址表的用户名、排名、积分三列：一个账号一行，三列的同一个账号在同一行；用户名完整显示不换行 */
+#tbl td.c-acct{max-width:none;overflow-wrap:normal}
+#tbl td:is(.c-acct,.c-rank,.c-pts) .acl{display:block;white-space:nowrap;line-height:22px;min-height:22px}
+#tbl td:is(.c-acct,.c-rank,.c-pts) .acl::before{content:none}
+#tbl td.c-acct .ark{display:none}
 .nopts :is(.c-acct,.c-pts,.c-rank,.c-ratio){display:none}
 .af{display:none}
 @media (min-width:1000px){.nopts .af{display:inline}.nopts .as{display:none}}
@@ -283,8 +288,8 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   .stack thead{display:none}
   .stack tr{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
   .stack td{display:block;border:0;padding:0;max-width:none;text-align:start}
-  /* 手机卡片：第 1 行地址和已领取，第 2 行用户名，第 3 行次数和时间，第 4 行积分和排名 */
-  .stack td.c-i{grid-column:1;grid-row:1/5;color:var(--muted)}
+  /* 手机卡片：第 1 行地址和已领取，第 2 行起每个账号一行（用户名、排名、积分），最后一行次数和时间 */
+  .stack td.c-i{grid-column:1;grid-row:1/4;color:var(--muted)}
   .stack td.c-addr{grid-column:2;grid-row:1}
   .stack td.c-amt{grid-column:3;grid-row:1;text-align:end;font-weight:600}
   .stack td.c-acct{grid-column:2/4;grid-row:2;font-size:14px}
@@ -292,9 +297,13 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   .stack td.c-last{grid-column:3;grid-row:3;text-align:end;font-size:13px}
   .stack td.c-pts{grid-column:2;grid-row:4;font-size:13px}
   .stack td.c-rank{grid-column:3;grid-row:4;text-align:end;font-size:13px}
-  .stack td.c-ratio,.stack tr.ma td:is(.c-pts,.c-rank){display:none}
+  /* 手机上排名和积分跟在用户名后面，单独的排名、积分格不显示 */
+  .stack td:is(.c-ratio,.c-pts,.c-rank){display:none}
+  #tbl td.c-acct .acl{display:inline;white-space:normal;line-height:inherit;min-height:0}
+  #tbl td.c-acct .acl+.acl::before{content:"\A";white-space:pre}
+  #tbl td.c-acct .ark{display:inline}
+  #tbl td.c-acct .anm{white-space:nowrap}
   .stack.nopts td.c-i{grid-row:1/3}.stack.nopts td:is(.c-n,.c-last){grid-row:2}
-  .stack td:is(.c-acct,.c-pts,.c-rank)::before{content:attr(data-l) "　";color:var(--muted)}
   .stack tr.det{display:block;padding:0 0 10px}.stack tr.det td{display:block;padding:10px}
   .stack td.empty{grid-column:1/-1;grid-row:auto;padding:20px 0;text-align:center;color:var(--muted)}
   #tb>tr:not(.det):hover>td{background:none}
@@ -416,7 +425,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
     <p class="qinfo" id="qinfo" hidden></p>
     <div class="scroll">
       <table class="stack" id="tbl">
-        <thead><tr><th class="num c-i" id="thI">#</th><th class="c-addr">领取地址</th><th class="num c-amt" data-k="amt"><button class="sk">已领取</button></th><th class="c-acct">S1 用户名</th><th class="num c-pts" data-k="pts"><button class="sk">S1 积分</button></th><th class="num c-rank" data-k="rank"><button class="sk">排名</button></th><th class="num c-n" data-k="n"><button class="sk">次数</button></th><th class="c-last" data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num c-ratio" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
+        <thead><tr><th class="num c-i" id="thI">#</th><th class="c-addr">领取地址</th><th class="num c-amt" data-k="amt"><button class="sk">已领取</button></th><th class="c-acct">S1 用户名</th><th class="num c-rank" data-k="rank"><button class="sk">排名</button></th><th class="num c-pts" data-k="pts"><button class="sk">S1 积分</button></th><th class="num c-n" data-k="n"><button class="sk">次数</button></th><th class="c-last" data-k="last"><button class="sk">最近领取（北京时间）</button></th><th class="num c-ratio" data-k="ratio"><button class="sk">到账/积分</button></th></tr></thead>
         <tbody id="tb"></tbody>
       </table>
     </div>
@@ -1639,7 +1648,7 @@ function rowsAll() {
       rows = rows.filter(r => r.addr.includes(q) || (r.m ? r.m.accts.some(has) || r.m.maybe.some(has) : has(r.p)));
     }
   }
-  const key = {amt: r => r.total, pts: r => (r.m ? r.m.pts : r.p?.points) || -1, rank: r => (r.m ? r.m.rank : r.p?.rank) ?? Infinity, last: r => r.last, n: r => r.n, ratio: r => ratio(r) ?? -1}[sortK];
+  const key = {amt: r => r.total, pts: r => acctsRow(r).reduce((a, x) => Math.max(a, x.points ?? -1), -1), rank: r => (r.m ? r.m.rank : r.p?.rank) ?? Infinity, last: r => r.last, n: r => r.n, ratio: r => ratio(r) ?? -1}[sortK];
   rows.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * sortD || (a.addr < b.addr ? -1 : 1); });
   return rows;
 }
@@ -1673,13 +1682,22 @@ function setSort(k, d) {
 const addrA = a => `<a class="mono" href="${scan$('address', a)}" target="_blank" rel="noopener" title="${a}">${shortA(a)}</a>`;
 const rankTxt = p => p.rank != null ? `第 ${fmtInt(p.rank)} 名` : '';
 const ptsTxt = p => p.points != null ? `${pp2.format(p.points)} PP` : '';
-// 用户名一栏：对上的账号全部列出，一个账号一行；有几个账号（或 detail）时每个都带排名和积分
-function acctCell(r, detail) {
-  const m = r.m, L = m ? m.accts : r.p && (r.p.name || r.via || detail) ? [r.p] : [], more = detail || L.length > 1;
-  const h = L.map(x => `<span class="acl">${acctHTML(x)}${more ? ` <span class="muted nw">${[rankTxt(x), ptsTxt(x)].filter(Boolean).join(' · ')}</span>` : ''}</span>`).join('') +
+// 用户名一栏：对上的账号全部列出，一个账号一行，每个都带排名和积分（电脑上排名、积分在旁边两列同一行显示，这里的隐藏）
+// tbl：领取地址表里用，账号多时先折叠
+function acctCell(r, detail, tbl) {
+  const m = r.m, L0 = m ? acctsRow(r) : r.p && (r.p.name || r.via || detail) ? [r.p] : [], L = tbl && m ? acctsTbl(r) : L0, more = L0.length - L.length;
+  const h = L.map(x => { const rp = [rankTxt(x), ptsTxt(x)].filter(Boolean).map(t => `<span class="nw">${t}</span>`).join(' · '); return `<span class="acl"><span class="anm">${acctHTML(x)}</span>${rp ? `<span class="ark muted"> ${rp}</span>` : ''}</span>`; }).join('') +
+    (tbl && L0.length > ACAP ? `<span class="acl"><button type="button" class="lnk am" data-am="${r.addr}" aria-expanded="${!more}">${more ? `另 ${fmtInt(more)} 个账号 ▾` : '收起 ▴'}</button></span>` : '') +
     (m && m.q ? `<span class="acl"><span class="mk q">${m.q} 笔待确认</span></span>` : '');
   return h || `<span class="muted">${m ? '未匹配' : '—'}</span>`;
 }
+// 一行里的账号：对上的账号按积分从高到低，没有就是名单里这个地址本身
+const acctsRow = r => { const A = r.m ? r.m.accts : r.p ? [r.p] : []; return A.length > 1 ? [...A].sort((x, y) => (y.points ?? -1) - (x.points ?? -1)) : A; };
+// 一个地址的账号超过 8 个时先列积分最高的 6 个，点「另 N 个账号」展开
+const ACAP = 8, ASHOW = 6, acctOpen = new Set();
+const acctsTbl = r => { const A = acctsRow(r); return A.length > ACAP && !acctOpen.has(r.addr) ? A.slice(0, ASHOW) : A; };
+// 排名、积分两列：和用户名一栏一样一个账号一行
+const acctCol = (r, f) => { const A = acctsTbl(r); return A.length ? A.map(x => { const v = f(x); return `<span class="acl">${v != null ? v : '<span class="muted">—</span>'}</span>`; }).join('') : '—'; };
 // 批量查询表格的账号格：用户名、排名、积分对齐，一个账号一行
 function acctGrid(r) {
   const m = r.m, L = acctsOf(r);
@@ -1695,14 +1713,13 @@ function renderTable() {
   $('thI').textContent = SEQ ? '序号' : '#';
   $('tb').innerHTML = rows.slice(page * PS, page * PS + PS).map((r, i) => {
     const p = r.p, m = r.m, open = opened.has(r.addr);
-    const pts = m ? (m.pts > 0 ? m.pts : null) : p ? p.points : null, rk = m ? (m.rank < Infinity ? m.rank : null) : p ? p.rank : null;
     const main = `<tr${m && m.accts.length > 1 ? ' class="ma"' : ''}>
 <td class="num c-i" data-l="#">${SEQ ? SEQ.get(r.addr) ?? '' : page * PS + i + 1}</td>
 <td class="c-addr" data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}"><span class="af">${r.addr}</span><span class="as">${shortA(r.addr)}</span></a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
 <td class="num c-amt" data-l="已领取">${r.n ? units(r.total, dec) : p && MM && MM.maybe.has(r.addr) ? '<span class="mk q">待确认</span>' : '<span class="muted">未领取</span>'}</td>
-<td class="nm c-acct" data-l="用户名">${acctCell(r)}</td>
-<td class="num c-pts" data-l="S1 积分">${pts != null ? pp2.format(pts) : '—'}</td>
-<td class="num c-rank" data-l="排名">${rk != null ? fmtInt(rk) : '—'}</td>
+<td class="nm c-acct" data-l="用户名">${acctCell(r, false, true)}</td>
+<td class="num c-rank" data-l="排名">${acctCol(r, x => x.rank != null ? fmtInt(x.rank) : null)}</td>
+<td class="num c-pts" data-l="S1 积分">${acctCol(r, x => x.points != null ? pp2.format(x.points) : null)}</td>
 <td class="num c-n" data-l="次数">${r.n ? `<button class="lnk" data-x="${r.addr}" aria-expanded="${open}">${r.n} 笔 ${open ? '▴' : '▾'}</button>` : '—'}</td>
 <td class="c-last" data-l="最近领取">${r.n ? `<a href="${scan$('tx', r.tx)}" target="_blank" rel="noopener">${bj(lastTs(r))}</a>` : '—'}</td>
 <td class="num c-ratio" data-l="到账/积分">${fmtRatio(ratio(r))}</td></tr>`;
@@ -2230,9 +2247,9 @@ function saveCSV(lines, name) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 function exportCSV() {
-  const rows = rowsAll(), dec = st?.meta?.decimals ?? 18, accts = r => r.m ? r.m.accts : r.p ? [r.p] : [];
-  const lines = [[...(SEQ ? ['序号'] : []), '地址', '账号', '账号地址', 'S1积分', '排名', '已领取数量', '领取次数', '待确认笔数', '未匹配笔数', '最近领取时间(北京时间)', '最近领取交易', '到账地址'].join(',')]
-    .concat(rows.map(r => { const a = accts(r); return [...(SEQ ? [SEQ.get(r.addr) ?? ''] : []), r.addr, csvSafe(a.map(p => p.name || '').join(' | ')), a.map(p => p.addr).join(' | '), r.m ? (r.m.pts ? r4(r.m.pts) : '') : r.p?.points ?? '', r.m ? (r.m.rank < Infinity ? r.m.rank : '') : r.p?.rank ?? '',
+  const rows = rowsAll(), dec = st?.meta?.decimals ?? 18, accts = acctsRow;
+  const lines = [[...(SEQ ? ['序号'] : []), '地址', '账号', '账号地址', '排名', 'S1积分', '已领取数量', '领取次数', '待确认笔数', '未匹配笔数', '最近领取时间(北京时间)', '最近领取交易', '到账地址'].join(',')]
+    .concat(rows.map(r => { const a = accts(r); return [...(SEQ ? [SEQ.get(r.addr) ?? ''] : []), r.addr, csvSafe(a.map(p => p.name || '').join(' | ')), a.map(p => p.addr).join(' | '), a.map(p => p.rank ?? '').join(' | '), a.map(p => p.points != null ? r4(p.points) : '').join(' | '),
       r.n ? units(r.total, dec, 6).replace(/,/g, '') : '0', r.n, r.m ? r.m.q : '', r.m ? r.m.none : '', r.n ? bjFull(lastTs(r)) : '', r.tx, r.via ? r.via.join(' | ') : ''].map(csvQ).join(','); }));
   saveCSV(lines, `predict-airdrop-${QA ? 'lookup' : view === 'got' ? 'claimed' : view === 'top' ? 'top' + TOP.n : 'unclaimed'}.csv`);
 }
@@ -2339,6 +2356,8 @@ $('next').onclick = () => { page++; renderTable(); $('list').scrollIntoView({blo
 $('tb').onclick = async e => {
   const c = e.target.closest('[data-c]');
   if (c) { flash(c, await copyText(c.dataset.c) ? '已复制' : '复制失败'); return; }
+  const am = e.target.closest('[data-am]');
+  if (am) { const a = am.dataset.am; acctOpen.has(a) ? acctOpen.delete(a) : acctOpen.add(a); renderTable(); return; }
   const b = e.target.closest('[data-x]'); if (!b) return;
   const a = b.dataset.x; opened.has(a) ? opened.delete(a) : opened.add(a); renderTable();
 };
