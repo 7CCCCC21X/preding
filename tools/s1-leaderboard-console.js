@@ -5,23 +5,24 @@
 //   1. 新开一个标签页，地址栏输入 https://api.predict.fun/v1/leaderboard 回车（显示 401 之类的报错也没关系）。
 //      注意不是 predict.fun 主站：主站的安全策略不允许连接 api.predict.fun，会报
 //      “violates the following Content Security Policy directive”
-//   2. 在这个页面按 F12 打开控制台（Console），粘贴整段代码，回车，按提示输入你的 Predict API Key；
-//      没有 Key 就留空直接点确定，先试试不用 Key（接口要求 Key 的话会提示）
+//   2. 在这个页面按 F12 打开控制台（Console），粘贴整段代码，回车，按提示输入你的 Predict API Key。
+//      主网每个请求都要带 Key（官方文档写明，不带返回 401），Key 在 Predict 开发者后台 developers.predict.fun 申请
 //   3. 跑完自动下载 CSV；控制台会列出前 10 名、积分合计，并用已知账号核对是不是 S1 积分
 //   中途想停：在控制台输入 S1.stop = true，已经拉到的照样导出
 (async () => {
   const N = 20000;                         // 拉前多少名
   const BASE = 'https://api.predict.fun';
   const PATH = '/v1/leaderboard';
-  const EXTRA = {};                        // 额外查询参数，比如 {season: 1}
+  const EXTRA = {season: 1};               // season=1 是 S1；不带 season 返回的是当前赛季
   const CHECK = {yeon: 10024028, jjjugo: 1877660, gsadd12: 1068657};   // 已知的 S1 积分，用来核对
   if (location.origin !== new URL(BASE).origin) {
     console.error(`这段代码要在 ${BASE} 的页面里运行，你现在在 ${location.origin}。这个网站的安全策略不允许连接 ${BASE}，所以会报 “violates the following Content Security Policy”。\n请新开一个标签页，地址栏输入 ${BASE}${PATH} 回车（页面显示报错也没关系），在那个页面按 F12，再粘贴运行这段代码。`);
     return;
   }
-  const input = prompt('Predict API Key（只用于这次请求，不会保存）。没有 Key 就留空，直接点确定，先试试不用 Key');
+  const input = prompt('Predict API Key（只用于这次请求，不会保存）');
   if (input === null) { console.log('已取消'); return; }
   const KEY = input.trim();
+  if (!KEY && !/testnet/.test(BASE)) { console.error('没填 API Key：主网接口每个请求都要带 Key，不带会被拒（HTTP 401）。Key 在 Predict 开发者后台 https://developers.predict.fun 申请，填上再运行一次。'); return; }
   const S1 = window.S1 = {stop: false, rows: []};
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const num = v => { if (v == null || v === '') return null; const n = Number(String(v).replace(/[,\s_]/g, '')); return Number.isFinite(n) ? n : null; };
@@ -91,7 +92,7 @@
     return {用户名: name, S1积分: want, 拉到的积分: x ? x.points : '不在结果里', 对上: x && Math.abs(x.points - want) <= 1 ? '✓' : '✗'};
   });
   console.table(ck);
-  if (ck.some(c => c.对上 !== '✓')) console.warn('已知账号的积分对不上：拉到的可能不是 S1 积分（比如当前赛季的）。可以把上面 EXTRA 改成 {season: 1} 再跑一次。');
+  if (ck.some(c => c.对上 !== '✓')) console.warn('已知账号的积分对不上：拉到的可能不是 S1 积分。确认上面 EXTRA 是 {season: 1}（不带 season 返回的是当前赛季）。');
   else console.log('已知账号的积分都对上了：是 S1 积分 ✓');
   // 导出 CSV：表头 rank,name,address,points；以 = + - @ 开头的用户名前面加 '，防止 Excel 当成公式
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

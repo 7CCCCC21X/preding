@@ -17,7 +17,7 @@
 //   PREV_BASE             上一次发布的数据在哪（网址或本地文件夹），用来增量更新
 //   OUT_DIR               输出文件夹，默认 site
 //   PREDICT_API_KEY       Predict API Key（x-api-key），用来拉积分榜
-//   PREDICT_API_BASE / PREDICT_API_PATH / PREDICT_API_PARAMS
+//   PREDICT_API_BASE / PREDICT_API_PATH / PREDICT_API_PARAMS（默认 season=1，即 S1；不带 season 是当前赛季）
 //   POINTS_MAX_AGE_HOURS  积分榜多久重新拉一次，默认 24 小时
 //   DEADLINE_MIN          一次最多扫描多少分钟，默认 15；没扫完的下次接着扫
 //   UPDATE_MINUTES        多久运行一次（写进 data.json，网页提示「后台大约每 N 分钟更新」），默认 10
@@ -46,7 +46,7 @@ const C = {
   apiKey: E.PREDICT_API_KEY || '',
   apiBase: E.PREDICT_API_BASE || 'https://api.predict.fun',
   apiPath: E.PREDICT_API_PATH || '/v1/leaderboard',
-  apiParams: E.PREDICT_API_PARAMS || '',
+  apiParams: E.PREDICT_API_PARAMS ?? 'season=1',
   pointsMaxAgeH: Number(E.POINTS_MAX_AGE_HOURS || 24)
 };
 const DEADLINE = Date.now() + Number(E.DEADLINE_MIN || 15) * 60000;

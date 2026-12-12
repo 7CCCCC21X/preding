@@ -26,7 +26,7 @@
    | `PREDICT_API_KEY` | 想看 S1 用户名、积分、「积分前 N 名领取比例」时 | Predict API Key。后台每 24 小时拉一次积分榜，生成 `points.json`，访客打开就自动载入。也可以不填，改把名单文件放进仓库的 `points/` 文件夹 |
    | `BSC_RPC` | 可不填 | 自己的 BSC 节点（要支持 `eth_getLogs`），多个用空格分隔，优先使用。不填就用 PublicNode 等免费节点（见下面「免费 BSC 节点实测」） |
    | `UPDATE_MINUTES` | 可不填 | 多久查一次链上数据，默认 5 分钟 |
-   | `PREDICT_API_PARAMS` | 积分榜默认不是 S1 时 | 拉积分榜时附加的查询参数，比如 `season=1`。官方文档没写赛季参数，要自己试 |
+   | `PREDICT_API_PARAMS` | 可不填 | 拉积分榜时附加的查询参数，默认 `season=1`（S1）。不带 `season` 返回的是当前赛季 |
    | `POINTS_MAX_AGE_HOURS` | 可不填 | 积分榜多久重新拉一次，默认 24 小时 |
    | `RAILWAY_RUN_UID` | 日志出现 `EACCES` 时填 `0` | 让服务有权限写 Volume |
 
@@ -88,12 +88,12 @@
 
 链上只有地址，积分和用户名要用下面两种方式之一载入：
 
-1. **Predict 官方 API**：在「S1 积分与用户名」里填你的 API Key（predict.fun 开发者后台或官方 Discord 申请）。默认请求 `https://api.predict.fun/v1/leaderboard`（返回字段 `rank`、`totalPoints`、`name`、`address`），按 `cursor` 自动翻页，请求头 `x-api-key`。
-   - 官方文档没写这个排行榜按赛季筛选的参数。如果它返回的是当前赛季（S2）的积分，可以在「附加查询参数」里试 `season=1`，或者改用文件导入。
+1. **Predict 官方 API**：在「S1 积分与用户名」里填你的 API Key（在 Predict 开发者后台 developers.predict.fun 申请）。主网每个请求都要带 Key，不带返回 401；只有测试网不用 Key，但测试网没有真实积分。默认请求 `https://api.predict.fun/v1/leaderboard?season=1`（返回字段 `rank`、`totalPoints`、`name`、`address`），每页最多 100 条，按 `cursor` 自动翻页，请求头 `x-api-key`。
+   - `season=1` 是 S1。不带 `season` 返回的是当前赛季，`season` 填不存在的赛季会报错。这个参数在官方新文档里没写，是在测试网上试出来的（测试网的接口和主网一样，只是数据不同）。
    - 如果提示请求被浏览器拦截（跨域 CORS），部署一个自己的转发（示例见下），把地址填到「跨域代理」，比如 `https://你的-worker.workers.dev/?url={url}`。
    - 接口限流（HTTP 429）或临时出错（5xx）时会自动等待后重试，不用从头再拉。
 2. **导入名单文件**：CSV / TSV / JSON。表头用 `address`/`地址`、`name`/`用户名`、`points`/`积分`、`rank`/`排名`；没有表头时按内容自动识别。
-3. **控制台脚本批量拉取**：[`tools/s1-leaderboard-console.js`](tools/s1-leaderboard-console.js)。新开一个标签页打开 `https://api.predict.fun/v1/leaderboard`（显示报错也没关系；不要在 predict.fun 主站运行，主站的安全策略不允许连接 api.predict.fun），F12 打开控制台，粘贴整段代码回车，输入 API Key（没有就留空，先试试不用 Key，接口要求 Key 时会提示），默认拉前 2 万名，跑完自动下载 `predict-s1-top20000.csv`。在这个页面里运行不受跨域限制；限流时自动等待重试；控制台会用几个已知账号的 S1 积分核对拉到的是不是 S1。下载的 CSV 可以在页面里导入，或者放进仓库的 `points/` 文件夹，推送后 Railway 上所有人都能看到用户名和积分。
+3. **控制台脚本批量拉取**：[`tools/s1-leaderboard-console.js`](tools/s1-leaderboard-console.js)。新开一个标签页打开 `https://api.predict.fun/v1/leaderboard`（显示报错也没关系；不要在 predict.fun 主站运行，主站的安全策略不允许连接 api.predict.fun），F12 打开控制台，粘贴整段代码回车，输入 API Key，默认拉 S1（`season=1`）前 2 万名，跑完自动下载 `predict-s1-top20000.csv`。在这个页面里运行不受跨域限制；限流时自动等待重试；控制台会用几个已知账号的 S1 积分核对拉到的是不是 S1。下载的 CSV 可以在页面里导入，或者放进仓库的 `points/` 文件夹，推送后 Railway 上所有人都能看到用户名和积分。
 
 ### 按单笔到账反查账号
 

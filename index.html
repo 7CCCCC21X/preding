@@ -346,7 +346,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
           <summary>接口地址、查询参数、跨域代理</summary>
           <label>API 地址<input id="f_apiBase" autocomplete="off"></label>
           <label>接口路径<input id="f_apiPath" autocomplete="off"></label>
-          <label>附加查询参数（可选）<input id="f_apiParams" placeholder="例如 season=1" autocomplete="off"></label>
+          <label>附加查询参数（season=1 是 S1；不带 season 是当前赛季）<input id="f_apiParams" placeholder="season=1" autocomplete="off"></label>
           <label>跨域代理（可选，{url} 会替换成接口地址）<input id="f_apiProxy" placeholder="https://你的代理/?url={url}" autocomplete="off"></label>
         </details>
         <div class="actions"><button id="btnApi" class="primary">拉取积分榜</button><button id="btnApiStop" hidden>停止</button></div>
@@ -426,7 +426,7 @@ const DEF = {
   exclude: '',
   apiBase: 'https://api.predict.fun',
   apiPath: '/v1/leaderboard',
-  apiParams: '',
+  apiParams: 'season=1',
   apiKey: '',
   apiProxy: '',
   snapUrl: 'data.json',
@@ -503,7 +503,9 @@ const idb = (() => {
 // 旧版默认节点里有两个已经失效：没改过节点列表的访客换成新的默认值
 const OLD_RPCS = ['https://bsc-rpc.publicnode.com https://bsc.drpc.org https://binance.llamarpc.com https://1rpc.io/bnb https://bsc-dataseed.bnbchain.org'];
 function loadSettings() {
-  const s = {...DEF, ...ls.get(SK, {})};
+  const saved = ls.get(SK, {}), s = {...DEF, ...saved};
+  // 旧版本默认不带参数（拉到的是当前赛季）：没改过的换成 season=1
+  if (!saved.v && !String(s.apiParams || '').trim()) s.apiParams = DEF.apiParams;
   if (OLD_RPCS.includes(String(s.rpcs || '').trim().split(/\s+/).join(' '))) s.rpcs = DEF.rpcs;
   for (const k of KEYS) { const el = $('f_' + k); if (!el) continue; if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k] ?? ''; }
 }
@@ -512,7 +514,7 @@ function cfg() {
   for (const k of KEYS) { const el = $('f_' + k); c[k] = !el ? DEF[k] : el.type === 'checkbox' ? el.checked : el.value.trim(); }
   return c;
 }
-function saveSettings() { const c = cfg(); if (!c.rememberKey) c.apiKey = ''; ls.set(SK, c); }
+function saveSettings() { const c = cfg(); if (!c.rememberKey) c.apiKey = ''; ls.set(SK, {...c, v: 2}); }
 const dists = c => [...new Set((c.distributor.match(/0x[0-9a-fA-F]{40}/g) || []).map(a => a.toLowerCase()))].sort();
 const excluded = () => new Set((cfg().exclude.match(/0x[0-9a-fA-F]{40}/g) || []).map(a => a.toLowerCase()));
 
