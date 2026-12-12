@@ -277,7 +277,7 @@ pre{background:var(--soft);padding:12px;border-radius:10px;max-height:340px;over
   .stack td.c-last{grid-column:3;grid-row:3;text-align:end;font-size:13px}
   .stack td.c-pts{grid-column:2;grid-row:4;font-size:13px}
   .stack td.c-rank{grid-column:3;grid-row:4;text-align:end;font-size:13px}
-  .stack td.c-ratio{display:none}
+  .stack td.c-ratio,.stack tr.ma td:is(.c-pts,.c-rank){display:none}
   .stack.nopts td.c-i{grid-row:1/3}.stack.nopts td:is(.c-n,.c-last){grid-row:2}
   .stack td:is(.c-acct,.c-pts,.c-rank)::before{content:attr(data-l) "　";color:var(--muted)}
   .stack tr.det{display:block;padding:0 0 10px}.stack tr.det td{display:block;padding:10px}
@@ -1665,7 +1665,7 @@ function renderTable() {
   $('tb').innerHTML = rows.slice(page * PS, page * PS + PS).map((r, i) => {
     const p = r.p, m = r.m, open = opened.has(r.addr);
     const pts = m ? (m.pts > 0 ? m.pts : null) : p ? p.points : null, rk = m ? (m.rank < Infinity ? m.rank : null) : p ? p.rank : null;
-    const main = `<tr>
+    const main = `<tr${m && m.accts.length > 1 ? ' class="ma"' : ''}>
 <td class="num c-i" data-l="#">${SEQ ? SEQ.get(r.addr) ?? '' : page * PS + i + 1}</td>
 <td class="c-addr" data-l="领取地址"><a class="mono" href="${scan$('address', r.addr)}" target="_blank" rel="noopener" title="${r.addr}"><span class="af">${r.addr}</span><span class="as">${shortA(r.addr)}</span></a><button class="cp" data-c="${r.addr}" aria-label="复制地址 ${r.addr}">复制</button>${r.via ? `<span class="via">到账地址 ${r.via.map(addrA).join('、')}</span>` : ''}</td>
 <td class="num c-amt" data-l="已领取">${r.n ? units(r.total, dec) : p && MM && MM.maybe.has(r.addr) ? '<span class="mk q">待确认</span>' : '<span class="muted">未领取</span>'}</td>
@@ -1815,7 +1815,7 @@ function batchCard(x, dec, sym) {
 }
 function renderBatch(box, dec, sym, asOf, tail) {
   const R = batchRows();
-  if (R.length === 1 && R[0].r) { box.innerHTML = `<ul>${findItem(R[0].r, dec, sym)}</ul>` + asOf; return; }
+  if (R.length === 1 && R[0].r) { box.innerHTML = `<ul>${findItem(R[0].r, dec, sym)}</ul>` + asOf + '<div class="ftools"><button type="button" data-fa="img" class="primary" title="把查询结果画成一张图片，可以复制、分享或下载">生成图片</button></div>'; return; }
   const cnt = k => R.filter(FFS[k][1]).length, got = R.filter(FFS.got[1]), {v: sum, dup: sdup} = sumOnce(got.map(x => x.r));
   if (!cnt(FF)) FF = 'all';
   const nDup = cnt('dup'), nBad = R.filter(x => ['bad', 'hash', 'none'].includes(x.e.st)).length, nCs = R.filter(x => x.e.st === 'cs').length, nMaybe = cnt('maybe');
@@ -1841,12 +1841,12 @@ function renderBatch(box, dec, sym, asOf, tail) {
 function batchLines(sep) {
   const dec = st?.meta?.decimals ?? 18, R = batchRows().filter(FFS[FF][1]);
   const q = sep === '\t' ? v => String(v ?? '').replace(/[\t\r\n]+/g, ' ') : csvQ;
-  const head = ['序号', '地址', '结果', '已领取', '次数', '最近领取(北京时间)', '最近交易', 'S1用户名', 'S1积分', 'S1排名', '备注'];
+  const head = ['序号', '地址', '结果', '已领取', '次数', '最近领取(北京时间)', '最近交易', 'S1用户名', 'S1排名', 'S1积分', '备注'];
   return [head.join(sep)].concat(R.map(x => {
     const e = x.e, r = x.r, got = r && r.n, A = r ? acctsOf(r) : [];
     const res = x.k === 'dup' ? `重复（同 #${e.dupOf}）` : x.k === 'via' ? `已到账（到 ${r.via.join(' | ')}）` : FST[x.k].replace('✓ ', '');
     return [e.seq, e.addr || csvSafe(e.raw), res + (e.st === 'cs' ? '（校验不通过）' : ''), got ? units(r.total, dec, 6).replace(/,/g, '') : '', got ? r.n : '', got ? bjFull(lastTs(r)) : '', got ? r.tx : '',
-      csvSafe(A.map(p => p.name || '').join(' | ')), A.map(p => p.points ?? '').join(' | '), A.map(p => p.rank ?? '').join(' | '), csvSafe(noteOf(x))].map(q).join(sep);
+      csvSafe(A.map(p => p.name || '').join(' | ')), A.map(p => p.rank ?? '').join(' | '), A.map(p => p.points ?? '').join(' | '), csvSafe(noteOf(x))].map(q).join(sep);
   }));
 }
 /* ---------- 生成图片：把查询结果画成一张长图（固定浅色），复制、分享或下载后直接发出去 ---------- */
@@ -1959,7 +1959,8 @@ async function openShot(btn) {
     if (SHOT) URL.revokeObjectURL(SHOT.url);
     const name = `predict-s1-lookup-${bjFull(tsOf(st.scannedTo)).replace(/\D/g, '').slice(0, 12)}.png`;
     SHOT = {...r, name, url: URL.createObjectURL(r.blob), file: new File([r.blob], name, {type: 'image/png'})};
-    $('shotImg').src = SHOT.url;
+    // 预览用 data URL：微信等内置浏览器里长按 blob 地址的图片存不下来
+    $('shotImg').src = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = () => res(SHOT.url); f.readAsDataURL(r.blob); });
     const copy = !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
     let share = false; try { share = !!(navigator.canShare && navigator.canShare({files: [SHOT.file]})); } catch {}
     $('shotCopy').hidden = !copy; $('shotShare').hidden = !share;
