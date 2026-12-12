@@ -1,15 +1,44 @@
 # PREDICT S1 空投领取进度（单网页）
 
-一个 `index.html`，打开就能用：从 BSC 链上统计发放地址的 PREDICT 发放进度，列出所有领取地址，并按地址匹配 S1 积分和用户名。不需要安装；也可以让 GitHub 在后台定时查好，访客打开就能看（见「后台自动更新」）。
+一个 `index.html`，打开就能用：从 BSC 链上统计发放地址的 PREDICT 发放进度，列出所有领取地址，并按每一笔到账反查 S1 积分和账号。不需要安装；也可以部署到 Railway（或用 GitHub Actions + Pages），在后台定时查好，访客打开就能看（见「部署到 Railway」）。
 
 ## 怎么用
 
-1. 下载 `index.html`，用浏览器直接打开（Chrome、Edge、Safari、Firefox 都行），或者开启 GitHub Pages 后用网址访问。
+1. 下载 `index.html`，用浏览器直接打开（Chrome、Edge、Safari、Firefox 都行），或者部署后用网址访问。
 2. 页面会自动完成：读取参考交易 → 识别代币合约 → 从起始时间开始扫描发放地址的 Transfer 事件 → 读取余额并对账。
 3. 数据缓存在本机浏览器里，之后再打开只增量扫描新区块；勾选「每分钟自动刷新」可以一直盯着进度（页面切到后台时暂停，切回来补一次）。
 4. 查自己的地址：在领取地址表的搜索框里粘贴一个或多个地址（换行、逗号、空格分隔都行），没领取的也会列出来。也可以把地址写在网址后面直接打开，比如 `index.html#q=0xAAA…,0xBBB…`。
 
-## 后台自动更新（GitHub Actions + Pages）
+## 部署到 Railway
+
+一个服务做两件事：提供网页，并且每隔 5 分钟在后台查一次链上数据，存成 `data.json`（有积分来源时还有 `points.json`）。访客打开网址直接看到结果，不用自己扫链，也不用填 API Key；访客的浏览器能连上 RPC 节点时，只补查后台数据之后的最新区块，连不上也能看到后台数据。
+
+不需要配置文件：Railway 看到 `package.json` 就按 Node 项目构建，用 `npm start`（即 `node backend/server.mjs`）启动。服务不用装任何依赖。
+
+部署步骤：
+
+1. Railway 新建项目 → **Deploy from GitHub repo** → 选这个仓库。分支在服务的 **Settings → Source** 里看，要是部署代码的那个分支。
+2. 给服务加一个 **Volume**，挂载路径填 `/data`。数据存在 Volume 里，重新部署后接着上次的数据更新；不加的话每次重新部署都要从头扫描。
+3. （可选）服务的 **Variables** 里添加：
+   - `BSC_RPC`：自己的 BSC 节点地址（要支持 `eth_getLogs`），多个用空格分隔。公共节点可能限流云服务器的 IP，自己的节点更稳。
+   - `PREDICT_API_KEY`：Predict API Key，用来定时拉积分榜（每 24 小时一次）。
+   - `UPDATE_MINUTES`：多久更新一次，默认 5 分钟。
+4. **Settings → Networking → Public Networking → Generate Domain**，生成一个 `*.up.railway.app` 网址，打开就能用。
+5. （可选）**Settings → Deploy → Healthcheck Path** 填 `/healthz`。
+
+部署后：
+
+- **Deploy Logs** 里能看到每次更新的日志，开头带 `[server]` 的是服务自己的记录。第一次要从起始时间扫起，时间长一些；一次最多扫 5 分钟，没扫完的 5 秒后接着扫，扫的过程中就能看到已扫到的部分。
+- 打开 `https://<你的网址>/healthz` 能看到更新情况：一共更新了几次（`runs`）、上次更新的时间和结果（`lastRun`）、下次什么时候更新（`nextRunAt`）。
+- 某次链上查询失败时，继续提供上一次的数据，下次再试。
+- 改了代码或 `points/` 里的名单文件，推送到部署的分支，Railway 会自动重新部署。
+- 日志里出现 `EACCES`（没有权限写 Volume）时，在 Variables 里加 `RAILWAY_RUN_UID=0`。
+- 网址谁都能打开，`data.json`、`points.json` 也能直接下载。积分名单放上去之前想清楚。
+- 只用 Railway 的话，可以在 GitHub 仓库的 **Actions** 页面停用「更新空投数据」这个工作流。不停用也没关系：没开 GitHub Pages 时它只检查一下就结束。
+
+本地运行：`npm start`，打开 `http://localhost:8080`，数据存在 `site/` 文件夹。其余环境变量（`DISTRIBUTOR`、`START_TIME`、`DEADLINE_MIN` 等）见 `backend/server.mjs` 和 `backend/update.mjs` 开头的说明。
+
+## 另一种方式：GitHub Actions + Pages
 
 让 GitHub 大约每 10 分钟自动查一次链上数据，存成 `data.json`（有积分来源时还有 `points.json`），和网页一起发布到 GitHub Pages。访客打开页面直接看到结果，不用自己扫链，也不用填 API Key；访客的浏览器能连上 RPC 节点时，只补查后台数据之后的最新区块，连不上也能看到后台数据。
 
@@ -113,5 +142,5 @@ API Key 会经过这个转发，所以只用你自己部署的。
 
 ## 说明
 
-- 非官方工具。网页的数据只缓存在本机浏览器（IndexedDB、localStorage），不会上传；开启后台更新后，后台生成的 `data.json`、`points.json` 随网站公开。
+- 非官方工具。网页的数据只缓存在本机浏览器（IndexedDB、localStorage），不会上传；部署到 Railway 或开启 GitHub Pages 后，后台生成的 `data.json`、`points.json` 随网站公开。
 - 数字以链上数据为准。S1 还有币安 Alpha 入账和分期发放，单看一个发放地址不代表全站的领取率。

@@ -5,7 +5,8 @@
 // 配了 Predict API Key，或仓库 points/ 文件夹里有名单文件时，再生成 site/points.json。
 // index.html 打开时先读这两个文件：访客不用自己扫链，也不用自己填 API Key。
 //
-// 由 .github/workflows/update-data.yml 定时运行。本地运行：node backend/update.mjs（Node 18+，不需要安装依赖）
+// 由 .github/workflows/update-data.yml 定时运行，或由 backend/server.mjs（Railway 等常驻服务）每隔几分钟运行。
+// 本地运行：node backend/update.mjs（Node 18+，不需要安装依赖）
 //
 // 环境变量（都可以不填）：
 //   BSC_RPC               自己的 BSC 节点地址，多个用空格或逗号分隔，优先使用（要支持 eth_getLogs）
@@ -19,7 +20,9 @@
 //   PREDICT_API_BASE / PREDICT_API_PATH / PREDICT_API_PARAMS
 //   POINTS_MAX_AGE_HOURS  积分榜多久重新拉一次，默认 24 小时
 //   DEADLINE_MIN          一次最多扫描多少分钟，默认 15；没扫完的下次接着扫
-import {mkdir, readFile, writeFile, copyFile, readdir, appendFile} from 'node:fs/promises';
+//   UPDATE_MINUTES        多久运行一次（写进 data.json，网页提示「后台大约每 N 分钟更新」），默认 10
+//   EXIT_CODE_MORE        设了的话，到时间上限还没扫完时用这个退出码退出（server.mjs 据此马上接着扫）
+import {mkdir, readFile, writeFile, copyFile, readdir, appendFile, rename, rm} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -47,6 +50,9 @@ const C = {
   pointsMaxAgeH: Number(E.POINTS_MAX_AGE_HOURS || 24)
 };
 const DEADLINE = Date.now() + Number(E.DEADLINE_MIN || 15) * 60000;
+// 上一次的数据就在输出文件夹里（常驻服务用同一个文件夹）：没变的文件不重写，访客不用重复下载
+const INPLACE = !!C.prev && !/^https?:\/\//i.test(C.prev) && path.resolve(C.prev) === C.outDir;
+let more = false;   // 这次到时间上限还没扫完
 const UA = 'predict-airdrop-tracker';
 const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 const SEL = {symbol: '0x95d89b41', name: '0x06fdde03', decimals: '0x313ce567', balanceOf: '0x70a08231'};
@@ -262,6 +268,7 @@ async function probeLogs() {
 async function scan(from, to) {
   const Dt = S.dists.map(topic), stack = [], done = new Map(), total = to - from + 1;
   let next = from, committed = from - 1, fatal = null, streak = 0, shown = 0;
+  const before = S.scannedTo ?? from - 1;
   const work = async () => {
     while (!fatal && Date.now() < DEADLINE) {
       let ep; try { ep = pick(true); } catch (e) { fatal = e; return; }
@@ -299,7 +306,8 @@ async function scan(from, to) {
   const W = Math.max(2, Math.min(6, usable(true).length * 2));
   await Promise.all(Array.from({length: W}, work));
   if (fatal) throw fatal;
-  if (S.scannedTo < to) warn(`到时间上限，这次扫到区块 ${fmtInt(S.scannedTo)}，下次接着扫`);
+  // 这次有进展才让常驻服务马上接着扫，避免时间上限太短时空转
+  if (S.scannedTo < to) { more = S.scannedTo > before; warn(`到时间上限，这次扫到区块 ${fmtInt(S.scannedTo)}，下次接着扫`); }
 }
 
 /* ---------- 快照：网页直接读取的数据文件 ---------- */
@@ -307,7 +315,7 @@ async function scan(from, to) {
 function pack(s) {
   const txi = new Map(), txs = [];
   const out = s.out.map(t => { let i = txi.get(t[1]); if (i == null) { txi.set(t[1], i = txs.length); txs.push(t[1]); } return [t[0], i, t[2], t[3], big(t[4]).toString(), t[5] || 0, Math.max(0, s.dists.indexOf(t[6]))]; });
-  return {kind: 'predict-airdrop-snapshot', v: 1, generatedAt: Math.floor(Date.now() / 1000), chainId: 56,
+  return {kind: 'predict-airdrop-snapshot', v: 1, generatedAt: Math.floor(Date.now() / 1000), chainId: 56, every: Number(E.UPDATE_MINUTES) || 10,
     cfg: {distributor: C.distributor, refTx: C.refTx, token: C.token, startTime: C.startTime, startBlock: C.startBlock},
     dists: s.dists, refTx: C.refTx, token: s.token, spec: s.spec, ref: s.ref, meta: s.meta, start: s.start, scannedTo: s.scannedTo,
     balance: s.balance, balBlock: s.balBlock, anchors: ANCH, txs, out, inn: s.inn.map(t => [t[0], t[1], t[2], t[3], big(t[4]).toString()])};
@@ -332,7 +340,11 @@ async function loadPrev(name) {
     return JSON.parse(await readFile(path.resolve(C.prev, name), 'utf8'));
   } catch (e) { log(`没有读到上一次的 ${name}（${e.message}），从头开始`); return null; }
 }
-const writeJSON = (name, obj) => writeFile(path.join(C.outDir, name), JSON.stringify(obj));
+// 先写临时文件再改名：常驻服务读到的总是完整的文件
+async function writeJSON(name, obj) {
+  const f = path.join(C.outDir, name), tmp = `${f}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(obj)); await rename(tmp, f);
+}
 
 async function updateChain(prev) {
   const D = [...new Set((C.distributor.match(/0x[0-9a-fA-F]{40}/g) || []).map(a => a.toLowerCase()))].sort();
@@ -528,24 +540,30 @@ async function updatePoints() {
     try { const k = add(parseText(await readFile(path.join(ROOT, 'points', n), 'utf8'))); sources.push({label: `文件 ${n}`, n: k, at: Math.floor(Date.now() / 1000)}); log(`名单文件 ${n}：${fmtInt(k)} 条`); }
     catch (e) { warn(`名单文件 ${n} 读取失败：${e.message}`); }
   }
-  if (!PTS.size) { log(C.apiKey ? '没有拿到积分名单' : '没有配置 PREDICT_API_KEY，也没有 points/ 名单文件，跳过积分名单'); return null; }
+  if (!PTS.size) {
+    if (INPLACE) await rm(path.join(C.outDir, 'points.json'), {force: true});   // 名单来源都去掉了：不再提供旧名单
+    log(C.apiKey ? '没有拿到积分名单' : '没有配置 PREDICT_API_KEY，也没有 points/ 名单文件，跳过积分名单'); return null;
+  }
   const rows = [...PTS.values()].map(p => [p.addr, p.name, p.points, p.rank]);
   // 名单没变时沿用上次的生成时间，网页据此判断要不要重新载入
   const same = prevOk && prev.generatedAt && JSON.stringify(prev.rows) === JSON.stringify(rows);
+  const srcKey = l => JSON.stringify((l || []).map(x => [x.label, x.n]));
+  if (same && INPLACE && prev.apiAt === apiAt && srcKey(prev.sources) === srcKey(sources)) return PTS.size;
   await writeJSON('points.json', {kind: 'predict-airdrop-points', v: 1, generatedAt: same ? prev.generatedAt : Math.floor(Date.now() / 1000), apiAt, sources, rows});
   return PTS.size;
 }
 
 /* ---------- 主流程 ---------- */
 await mkdir(C.outDir, {recursive: true});
-await copyFile(path.join(ROOT, 'index.html'), path.join(C.outDir, 'index.html'));
+if (!INPLACE) await copyFile(path.join(ROOT, 'index.html'), path.join(C.outDir, 'index.html'));
 const prev = await loadPrev('data.json');
 let lines = null;
 try { lines = await updateChain(prev); }
 catch (e) {
   warn('链上数据更新失败：' + e.message);
-  if (prev) { await writeJSON('data.json', prev); log('继续发布上一次的数据'); } else process.exitCode = 1;
+  if (prev) { if (!INPLACE) await writeJSON('data.json', prev); log('继续发布上一次的数据'); } else process.exitCode = 1;
 }
 let npts = null;
 try { npts = await updatePoints(); } catch (e) { warn('积分名单更新失败：' + e.message); }
 if (E.GITHUB_STEP_SUMMARY && lines) await appendFile(E.GITHUB_STEP_SUMMARY, lines.map(l => `- ${l}`).join('\n') + (npts ? `\n- 积分名单 ${fmtInt(npts)} 人` : '') + '\n');
+if (more && E.EXIT_CODE_MORE && !process.exitCode) process.exitCode = Number(E.EXIT_CODE_MORE) || 0;

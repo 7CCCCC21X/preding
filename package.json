@@ -1,0 +1,13 @@
+{
+  "name": "predict-airdrop-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PREDICT S1 空投领取进度：网页和后台定时更新",
+  "scripts": {
+    "start": "node backend/server.mjs",
+    "update": "node backend/update.mjs"
+  },
+  "engines": {
+    "node": "22"
+  }
+}

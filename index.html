@@ -694,7 +694,7 @@ async function sync() {
   } catch (e) {
     console.error(e); log('同步失败：' + e.message);
     const rpcErr = /RPC|节点|eth_getLogs/.test(e.message);
-    if (SNAP && st && st.key === SNAP.key && st.meta && st.scannedTo != null) status(`正在显示后台数据（区块 ${fmtInt(st.scannedTo)}，北京时间 ${bjFull(tsOf(st.scannedTo))}）。浏览器${rpcErr ? '连不上 RPC 节点' : '补查最新区块时出错'}，之后的区块等后台下次更新（大约每 10 分钟）。`, 'warn');
+    if (SNAP && st && st.key === SNAP.key && st.meta && st.scannedTo != null) status(`正在显示后台数据（区块 ${fmtInt(st.scannedTo)}，北京时间 ${bjFull(tsOf(st.scannedTo))}）。浏览器${rpcErr ? '连不上 RPC 节点' : '补查最新区块时出错'}，之后的区块等后台下次更新（大约每 ${SNAP.every} 分钟）。`, 'warn');
     else { status('同步失败：' + e.message, 'bad'); if (rpcErr) $('settings').open = true; }
   } finally { busy = false; noSnapOnce = false; setBusy(false); render(); schedule(); }
 }
@@ -732,7 +732,7 @@ async function loadSnapshot(force) {
   ls.set('pa.snapCfg', pickChain(c));
   const D = dists(c), dk = D.join(','), spec = c.startBlock || c.startTime;
   if (dk !== j.dists.join(',') || spec !== j.spec) return false;
-  SNAP = {key: `st|${j.token}|${dk}`, at: j.generatedAt, block: j.scannedTo};
+  SNAP = {key: `st|${j.token}|${dk}`, at: j.generatedAt, block: j.scannedTo, every: j.every > 0 ? j.every : 10};
   if (j.ref) { const refs = ls.get(RK, {}); refs[dk + '|' + c.refTx.toLowerCase()] = j.ref; ls.set(RK, refs); }
   const key = `st|${j.token}|${dk}`;
   if (!st || st.key !== key) { const s = await idb.get(key); if (s && s.v === 1) useState(s); }
