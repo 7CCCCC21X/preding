@@ -493,7 +493,7 @@ function parseText(text) {
     ipts = s.findIndex((c, i) => i !== ia && num(c) != null);
     iname = s.findIndex((c, i) => i !== ia && i !== ipts && c.trim() && num(c) == null);
   }
-  return body.map(r => ({address: (r[ia] || '').trim(), name: iname >= 0 ? (r[iname] || '').trim() : '', points: ipts >= 0 ? r[ipts] : null, rank: irank >= 0 ? r[irank] : null}));
+  return body.map(r => ({address: (r[ia] || '').trim(), name: iname >= 0 ? (r[iname] || '').trim().replace(/^'(?=[=+\-@\t\r])/, '') : '', points: ipts >= 0 ? r[ipts] : null, rank: irank >= 0 ? r[irank] : null}));
 }
 async function fetchApiAll() {
   const all = [], seen = new Set();
